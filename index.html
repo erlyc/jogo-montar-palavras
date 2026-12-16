@@ -1,0 +1,2399 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Montar Palavras">
+    <meta name="theme-color" content="#0284c7">
+    <meta name="mobile-web-app-capable" content="yes">
+    <link rel="manifest" href="./manifest.json">
+    <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+    <link rel="apple-touch-icon" href="./icon-192.png">
+    <title>Jogo de Montar Palavras</title>
+    <style>
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        html, body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            text-align: center;
+            background: linear-gradient(180deg, #e0f2fe 0%, #f0f8ff 100%);
+            padding: 16px; margin: 0; color: #333;
+            overflow-x: hidden; min-height: 100vh; min-height: 100dvh;
+        }
+        @supports (padding: env(safe-area-inset-top)) {
+            body {
+                padding-top: calc(16px + env(safe-area-inset-top));
+                padding-bottom: calc(16px + env(safe-area-inset-bottom));
+                padding-left: calc(16px + env(safe-area-inset-left));
+                padding-right: calc(16px + env(safe-area-inset-right));
+            }
+        }
+        h1 { color: #1a5276; margin: 0 0 6px 0; font-size: 26px; }
+        p.instructions { max-width: 720px; margin: 0 auto 14px auto; color: #555; font-size: 14px; line-height: 1.4; }
+        .top-bar { display: flex; justify-content: center; align-items: center; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
+        .mode-pill { background-color: #e0f2fe; color: #0369a1; border: 2px solid #7dd3fc; border-radius: 20px; padding: 6px 14px; font-size: 13px; font-weight: bold; }
+        .sound-toggle { background-color: #0284c7; color: #fff; border: none; border-radius: 20px; padding: 8px 14px; font-size: 13px; font-weight: bold; cursor: pointer; box-shadow: 0 2px 5px rgba(0,0,0,.1); min-height: 40px; }
+        .sound-toggle.muted { background-color: #94a3b8; }
+        .modal-overlay { position: fixed; inset: 0; background: rgba(15,23,42,.78); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 16px; backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+        .modal-overlay.hidden { display: none; }
+        .modal-card { background: #fff; border-radius: 20px; padding: 24px 28px; max-width: 490px; width: 100%; box-shadow: 0 14px 36px rgba(0,0,0,.28); text-align: center; animation: popIn .35s cubic-bezier(.175,.885,.32,1.275); border: 3px solid #bae6fd; max-height: 92vh; overflow-y: auto; }
+        @keyframes popIn { 0% { transform: scale(.8); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+
+        .mascot-stage { position: relative; width: 160px; height: 160px; margin: 0 auto 14px auto; display: flex; align-items: center; justify-content: center; }
+        .mascot-svg { width: 150px; height: 150px; border-radius: 50%; object-fit: cover; border: 4px solid #facc15; box-shadow: 0 8px 20px rgba(2, 132, 199, 0.28); background: #f0f9ff; animation: mascotBounce 2s ease-in-out infinite; transform-origin: bottom center; display: block; }
+        @keyframes mascotBounce { 0%, 100% { transform: translateY(0) scaleY(1); } 50% { transform: translateY(-8px) scaleY(1.03); } }
+
+        .speech-bubble { position: relative; background: #fef9c3; border: 2px solid #facc15; border-radius: 16px; padding: 12px 16px; margin-bottom: 18px; color: #713f12; font-size: 15px; font-weight: 600; line-height: 1.45; box-shadow: 0 4px 10px rgba(250,204,21,.2); }
+        .speech-bubble::before { content: ''; position: absolute; top: -12px; left: 50%; transform: translateX(-50%); border-width: 0 12px 12px 12px; border-style: solid; border-color: transparent transparent #facc15 transparent; }
+        .modal-card h2 { margin: 0 0 10px 0; color: #1a5276; font-size: 22px; }
+        .modal-card p { color: #555; font-size: 14px; margin: 0 0 12px 0; }
+        .mode-selector { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+        @media (max-width: 560px) { .mode-selector { grid-template-columns: 1fr; } }
+        .mode-choice-btn { padding: 12px 10px; border: 2px solid #0284c7; background: #f8fafc; color: #0f172a; border-radius: 12px; font-weight: bold; font-size: 13px; cursor: pointer; transition: all .15s; display: flex; flex-direction: column; gap: 4px; align-items: center; min-height: 64px; }
+        .mode-choice-btn small { font-weight: normal; font-size: 11px; color: #475569; }
+        .mode-choice-btn.active { background: #0284c7; color: #fff; box-shadow: 0 4px 10px rgba(2,132,199,.28); }
+        .mode-choice-btn.active small { color: #e0f2fe; }
+        .count-selector { display: flex; justify-content: center; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+        .count-btn { padding: 10px 14px; border: 2px solid #007bff; background: #fff; color: #007bff; border-radius: 10px; font-weight: bold; font-size: 14px; cursor: pointer; transition: all .15s; min-height: 44px; }
+        .count-btn.active, .count-btn:hover { background: #007bff; color: #fff; }
+        .player-inputs { display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px; text-align: left; }
+        .player-input-row { display: flex; flex-direction: column; gap: 4px; }
+        .player-input-row label { font-size: 13px; font-weight: bold; color: #1a5276; }
+        .player-input-row input { padding: 10px 12px; border: 2px solid #cbd5e1; border-radius: 8px; font-size: 16px; outline: none; transition: border-color .15s; -webkit-appearance: none; appearance: none; min-height: 44px; }
+        .player-input-row input:focus { border-color: #007bff; }
+        .turn-banner { display: inline-block; background-color: #1a5276; color: #fff; padding: 8px 22px; border-radius: 20px; font-size: 16px; font-weight: bold; margin-bottom: 14px; box-shadow: 0 2px 6px rgba(0,0,0,.12); }
+        .turn-banner span { color: #ffeb3b; text-transform: uppercase; }
+        .scoreboard { display: flex; justify-content: center; gap: 14px; margin-bottom: 14px; flex-wrap: wrap; }
+        .player-box { background: #fff; border: 3px solid #cbd5e1; border-radius: 12px; padding: 8px 18px; min-width: 140px; box-shadow: 0 2px 5px rgba(0,0,0,.05); transition: all .25s ease; opacity: .72; }
+        .player-box.active-turn { border-color: #007bff; background-color: #e8f4fd; box-shadow: 0 0 14px rgba(0,123,255,.3); transform: scale(1.05); opacity: 1; }
+        .player-badge { display: inline-block; font-size: 10px; font-weight: bold; text-transform: uppercase; padding: 2px 8px; border-radius: 10px; background-color: #007bff; color: #fff; margin-bottom: 3px; visibility: hidden; }
+        .player-box.active-turn .player-badge { visibility: visible; }
+        .player-box strong { display: block; font-size: 16px; color: #1a5276; }
+        .player-box .score-value { font-size: 22px; font-weight: bold; color: #28a745; }
+        .manual-pick-banner { max-width: 660px; margin: 10px auto; padding: 12px 16px; border-radius: 12px; background: #fef3c7; border: 2px solid #f59e0b; color: #78350f; font-size: 13px; font-weight: 600; box-shadow: 0 3px 10px rgba(245,158,11,.2); }
+        .manual-pick-banner .picked-preview { margin-top: 6px; font-size: 15px; font-weight: 800; color: #1e3a8a; }
+        .manual-pick-actions { margin-top: 8px; display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+        .board { display: grid; grid-template-columns: repeat(8, 52px); grid-template-rows: repeat(8, 52px); gap: 6px; justify-content: center; margin: 12px auto; background: #dceefb; padding: 12px; border-radius: 12px; width: fit-content; box-shadow: 0 4px 10px rgba(0,0,0,.08); }
+        .cell { width: 52px; height: 52px; border: 2px dashed #5dade2; border-radius: 8px; display: flex; align-items: center; justify-content: center; background-color: #fff; font-size: 23px; font-weight: bold; cursor: pointer; user-select: none; -webkit-user-select: none; position: relative; transition: background-color .15s, border-color .15s, transform .15s; -webkit-touch-callout: none; }
+        .cell:hover { background-color: #ebf5fb; transform: scale(1.04); }
+        .cell.draft { border: 2px solid #f39c12; background-color: #fef9e7; color: #b7791f; box-shadow: 0 2px 5px rgba(243,156,18,.25); animation: tileDrop .28s cubic-bezier(.175,.885,.32,1.275); }
+        @keyframes tileDrop { 0% { transform: scale(.4) rotate(-8deg); opacity: .4; } 70% { transform: scale(1.15) rotate(3deg); } 100% { transform: scale(1) rotate(0deg); opacity: 1; } }
+        .cell.locked { border: 2px solid #28a745; background-color: #e8f5e9; color: #1b5e20; }
+        .board.picking-mode .cell.has-letter { border-style: solid; border-color: #2563eb; box-shadow: 0 0 0 2px rgba(37,99,235,.2); }
+        .cell.manual-selected { background-color: #fef08a !important; border: 3px solid #2563eb !important; color: #1e3a8a !important; transform: scale(1.07); box-shadow: 0 0 12px rgba(37,99,235,.45); }
+        .cell .order-badge { position: absolute; top: 2px; right: 3px; font-size: 10px; font-weight: 900; background: #2563eb; color: #fff; border-radius: 50%; width: 15px; height: 15px; line-height: 15px; text-align: center; }
+        .cell.celebrate-cell-small { animation: cellPopSmall .55s ease-in-out 2; }
+        @keyframes cellPopSmall { 0%,100% { transform: scale(1); background-color: #e8f5e9; } 50% { transform: scale(1.1); background-color: #bbf7d0; border-color: #16a34a; } }
+        .cell.celebrate-cell-large { animation: cellGlowLarge .85s ease-in-out 2; }
+        @keyframes cellGlowLarge { 0%,100% { transform: scale(1); background-color: #e8f5e9; border-color: #28a745; } 50% { transform: scale(1.16); background-color: #fff176; border-color: #f39c12; box-shadow: 0 0 16px #f1c40f; } }
+        .drag-mode-panel { max-width: 780px; margin: 12px auto; background: #fff; border: 2px solid #bae6fd; border-radius: 14px; padding: 16px; box-shadow: 0 3px 10px rgba(15,23,42,.05); text-align: left; }
+        .drag-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid #e2e8f0; }
+        .drag-toolbar label { font-size: 13px; font-weight: bold; color: #1a5276; }
+        .drag-toolbar input[type="number"], .drag-toolbar select, .drag-toolbar input[type="text"] { padding: 7px 10px; border: 2px solid #cbd5e1; border-radius: 8px; font-size: 13px; background: #fff; color: #0f172a; min-height: 36px; }
+        .drag-toolbar input[type="number"] { width: 64px; }
+        .drag-board-wrapper { width: 100%; overflow-x: auto; padding: 6px 0; display: flex; justify-content: center; -webkit-overflow-scrolling: touch; }
+        .drag-board { display: grid; gap: 5px; margin: 8px auto; width: fit-content; min-width: 150px; min-height: 150px; user-select: none; -webkit-user-select: none; touch-action: none; -webkit-touch-callout: none; background: #dceefb; border: 2px solid #7dd3fc; padding: 10px; border-radius: 12px; box-sizing: border-box; }
+        .drag-cell { width: 46px; height: 46px; min-width: 46px; min-height: 46px; border: 2px solid #64748b; border-radius: 8px; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; cursor: pointer; font-weight: 800; font-size: 18px; color: #0f172a; transition: transform .1s, background-color .12s, border-color .12s; touch-action: none; -webkit-touch-callout: none; box-sizing: border-box; }
+        .drag-cell:hover { border-color: #0284c7; background: #f0f9ff; }
+        .drag-cell .coord { font-size: 9px; font-weight: 700; color: #64748b; position: absolute; top: 2px; left: 4px; line-height: 1; }
+        .drag-cell.in-path { background: #fef08a; border-color: #eab308; }
+        .drag-cell.start-cell { background: #dbeafe; border-color: #2563eb; box-shadow: inset 0 0 0 1.5px #2563eb; }
+        .drag-cell.end-cell { background: #d1fae5; border-color: #059669; box-shadow: inset 0 0 0 1.5px #059669; }
+        .drag-cell .badge { font-size: 8px; font-weight: 900; padding: 1px 4px; border-radius: 4px; color: #fff; position: absolute; bottom: 2px; right: 3px; line-height: 1.1; }
+        .badge-start { background: #2563eb; }
+        .badge-end { background: #059669; }
+        .drag-form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 10px; }
+        @media (max-width: 540px) { .drag-form-grid { grid-template-columns: 1fr; } }
+        .drag-field { display: flex; flex-direction: column; gap: 3px; }
+        .drag-field.full { grid-column: 1 / -1; }
+        .drag-preview { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: #f8fafc; border: 1px dashed #94a3b8; font-size: 13px; }
+        .drag-preview strong.word-out { font-size: 16px; color: #1a5276; letter-spacing: 1px; }
+        .controls { margin: 14px 0; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+        button { padding: 10px 16px; font-size: 14px; font-weight: bold; border: none; border-radius: 8px; background-color: #007bff; color: white; cursor: pointer; transition: background-color .15s, transform .1s; min-height: 44px; -webkit-tap-highlight-color: transparent; }
+        button:hover { background-color: #0056b3; }
+        button:active { transform: scale(.97); }
+        button.confirm-btn { background-color: #28a745; font-size: 15px; padding: 10px 20px; }
+        button.confirm-btn:hover { background-color: #1e7e34; }
+        button.pass-btn { background-color: #e67e22; }
+        button.pass-btn:hover { background-color: #ca6f1e; }
+        button.finish-btn { background-color: #8e44ad; }
+        button.finish-btn:hover { background-color: #732d91; }
+        button.secondary { background-color: #6c757d; }
+        button.secondary:hover { background-color: #545b62; }
+        button.sm-btn { padding: 6px 12px; font-size: 12px; min-height: 36px; }
+        .hand-section { margin-top: 12px; padding: 12px 16px; background: #fff; border: 2px solid #b0c4de; border-radius: 12px; max-width: 620px; margin-left: auto; margin-right: auto; }
+        .hand-label { font-size: 15px; font-weight: bold; color: #1a5276; margin-bottom: 10px; display: block; }
+        .hand { display: flex; gap: 10px; justify-content: center; align-items: center; min-height: 74px; flex-wrap: wrap; }
+        .card { width: 56px; height: 68px; border: 2px solid #333; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: bold; color: #222; cursor: pointer; background-color: #fff3cd; box-shadow: 0 3px 6px rgba(0,0,0,.12); transition: transform .12s, box-shadow .12s; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+        .card.vowel { background-color: #fdebd0; border-color: #d35400; color: #a04000; }
+        .card:hover { transform: scale(1.07); }
+        .card.selected { border-color: #007bff; box-shadow: 0 0 14px #007bff; background-color: #d1ecf1; transform: translateY(-7px) scale(1.05); }
+        .status-msg { margin-top: 10px; font-size: 14px; font-weight: bold; color: #1a5276; min-height: 20px; }
+        .deck-info { margin-top: 6px; font-size: 13px; color: #666; }
+        .history-box { max-width: 720px; margin: 14px auto 0 auto; background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px 14px; text-align: left; font-size: 13px; }
+        .history-box strong { color: #1a5276; }
+        .history-list { margin: 6px 0 0 0; padding-left: 18px; max-height: 110px; overflow-y: auto; color: #444; }
+        .feedback-banner { position: fixed; top: 24%; left: 50%; transform: translate(-50%,-50%) scale(.4); padding: 18px 34px; border-radius: 24px; font-weight: 900; z-index: 1500; pointer-events: none; opacity: 0; transition: all .35s cubic-bezier(.175,.885,.32,1.275); text-align: center; }
+        .feedback-banner.show { opacity: 1; transform: translate(-50%,-50%) scale(1); }
+        .feedback-banner.mode-small { background: linear-gradient(135deg,#38bdf8,#0284c7); color: #fff; border: 4px solid #bae6fd; box-shadow: 0 10px 26px rgba(2,132,199,.45); }
+        .feedback-banner.mode-small .emoji-hero { display: block; font-size: 54px; line-height: 1.1; animation: emojiWiggle .6s ease-in-out infinite alternate; }
+        .feedback-banner.mode-small .title-text { display: block; font-size: 20px; margin-top: 4px; }
+        @keyframes emojiWiggle { 0% { transform: rotate(-12deg) scale(.95); } 100% { transform: rotate(12deg) scale(1.1); } }
+        .feedback-banner.mode-large { background: linear-gradient(135deg,#ff9800,#ff5722); color: #fff; border: 4px solid #fff176; box-shadow: 0 12px 34px rgba(255,87,34,.55); }
+        .feedback-banner.mode-large .emoji-hero { display: block; font-size: 46px; line-height: 1.1; animation: starSpin .8s ease-in-out infinite alternate; }
+        .feedback-banner.mode-large .title-text { display: block; font-size: 28px; letter-spacing: 1px; text-shadow: 0 2px 4px rgba(0,0,0,.25); }
+        @keyframes starSpin { 0% { transform: scale(.9) rotate(-8deg); } 100% { transform: scale(1.15) rotate(8deg); } }
+        .feedback-banner small { display: block; font-size: 14px; font-weight: bold; color: #fff9c4; margin-top: 4px; }
+        .floating-emoji { position: fixed; font-size: 30px; pointer-events: none; z-index: 1450; animation: floatUpEmoji 1.6s ease-out forwards; }
+        @keyframes floatUpEmoji { 0% { transform: translateY(0) scale(.6); opacity: 1; } 100% { transform: translateY(-130px) scale(1.3); opacity: 0; } }
+        .confetti-piece { position: fixed; width: 11px; height: 11px; top: -15px; z-index: 1400; pointer-events: none; border-radius: 2px; animation: confettiFall linear forwards; }
+        @keyframes confettiFall { 0% { transform: translateY(0) rotate(0deg); opacity: 1; } 100% { transform: translateY(105vh) rotate(720deg); opacity: 0; } }
+        .ranking-list { list-style: none; padding: 0; margin: 14px 0 20px 0; text-align: left; }
+        .ranking-list li { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-radius: 10px; margin-bottom: 8px; background: #f1f5f9; font-weight: bold; font-size: 16px; }
+        .ranking-list li.winner-row { background: #fef9c3; border: 2px solid #eab308; color: #854d0e; font-size: 18px; }
+        .end-reason { font-size: 13px; color: #64748b; background: #f8fafc; padding: 8px 12px; border-radius: 8px; margin-bottom: 12px; }
+        .hidden { display: none !important; }
+
+        .hangman-mode-panel { max-width: 780px; margin: 12px auto; background: #fff; border: 2px solid #bae6fd; border-radius: 14px; padding: 16px; box-shadow: 0 3px 10px rgba(15,23,42,.05); text-align: left; }
+        .hangman-layout { display: grid; grid-template-columns: 200px 1fr; gap: 16px; align-items: start; }
+        @media (max-width: 620px) { .hangman-layout { grid-template-columns: 1fr; } }
+        .hangman-svg-wrap { background: #f0f9ff; border: 2px solid #7dd3fc; border-radius: 12px; padding: 8px; display: flex; justify-content: center; align-items: center; }
+        .hangman-svg-wrap svg { width: 180px; height: 220px; display: block; }
+        .hangman-svg-wrap .gallow-line { stroke: #475569; stroke-width: 5; stroke-linecap: round; fill: none; }
+        .hangman-svg-wrap .body-part { stroke: #1e293b; stroke-width: 5; stroke-linecap: round; fill: none; opacity: 0; transition: opacity .3s ease; }
+        .hangman-svg-wrap .body-part.visible { opacity: 1; }
+        .hangman-svg-wrap .head-part { fill: #f1c27d; stroke: #1e293b; stroke-width: 4; opacity: 0; transition: opacity .3s ease; }
+        .hangman-svg-wrap .head-part.visible { opacity: 1; }
+        .hangman-word-area { display: flex; flex-direction: column; gap: 12px; align-items: center; }
+        .hangman-word { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+        .hangman-letter { width: 44px; height: 54px; border-bottom: 4px solid #1a5276; display: flex; align-items: center; justify-content: center; font-size: 30px; font-weight: 900; color: #1a5276; background: #f8fafc; border-radius: 6px 6px 0 0; transition: all .25s ease; }
+        .hangman-letter.revealed { background: #d1fae5; border-bottom-color: #059669; color: #065f46; animation: letterPop .35s cubic-bezier(.175,.885,.32,1.275); }
+        .hangman-letter.revealed-late { background: #fee2e2; border-bottom-color: #dc2626; color: #991b1b; }
+        @keyframes letterPop { 0% { transform: scale(.5); opacity: .4; } 70% { transform: scale(1.15); } 100% { transform: scale(1); opacity: 1; } }
+        .hangman-keyboard { display: grid; grid-template-columns: repeat(13, 1fr); gap: 5px; width: 100%; max-width: 520px; margin: 0 auto; }
+        @media (max-width: 620px) { .hangman-keyboard { grid-template-columns: repeat(7, 1fr); } }
+        .hangman-key { padding: 10px 0; font-size: 16px; font-weight: 900; border: 2px solid #94a3b8; border-radius: 8px; background: #fff; color: #0f172a; cursor: pointer; transition: all .12s; user-select: none; -webkit-user-select: none; min-height: 44px; -webkit-tap-highlight-color: transparent; }
+        .hangman-key:hover:not(:disabled) { background: #e0f2fe; border-color: #0284c7; transform: translateY(-1px); }
+        .hangman-key:disabled { cursor: not-allowed; opacity: .75; }
+        .hangman-key.hit { background: #d1fae5; border-color: #059669; color: #065f46; }
+        .hangman-key.miss { background: #fee2e2; border-color: #dc2626; color: #991b1b; }
+        .hangman-stats { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; font-size: 13px; font-weight: bold; color: #1a5276; margin-top: 6px; }
+        .hangman-stats .err-count { color: #dc2626; }
+        .hangman-stats .hit-count { color: #059669; }
+        .hangman-toolbar { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid #e2e8f0; }
+    </style>
+</head>
+<body>
+
+    <div id="welcome-modal" class="modal-overlay">
+        <div class="modal-card">
+            <div class="mascot-stage">
+                <img class="mascot-svg" src="avatar.png" alt="Avatar da jogadora">
+            </div>
+            <h2>Olá, amiguinhos! 👋</h2>
+            <div class="speech-bubble">
+                "Que alegria ver vocês aqui! Vamos juntar as letrinhas mágicas, formar muitas palavras e descobrir quem faz mais pontos? Vem jogar comigo!"
+            </div>
+            <button type="button" class="confirm-btn" style="width:100%; font-size:17px; padding:12px;" onclick="irParaConfiguracao()">
+                🎮 Vamos Jogar!
+            </button>
+        </div>
+    </div>
+
+    <div id="setup-modal" class="modal-overlay hidden">
+        <div class="modal-card">
+            <h2>Configurar Partida</h2>
+            <p>Escolha como você prefere jogar:</p>
+            <div class="mode-selector">
+                <button type="button" id="mode-btn-cards" class="mode-choice-btn active" onclick="selecionarModoJogo('cards')">
+                    🃏 Cartas Sorteadas
+                    <small>Coloque cartas da mão no quadro</small>
+                </button>
+                <button type="button" id="mode-btn-drag" class="mode-choice-btn" onclick="selecionarModoJogo('drag')">
+                    👆 Arrastar em Quadro
+                    <small>Arraste/toque nas letras já sorteadas</small>
+                </button>
+                <button type="button" id="mode-btn-hangman" class="mode-choice-btn" onclick="selecionarModoJogo('hangman')">
+                    🪢 Forca
+                    <small>Descubra a palavra antes do boneco</small>
+                </button>
+            </div>
+            <p>Escolha a quantidade de jogadores (de 2 a 4) e informe os nomes:</p>
+            <div class="count-selector">
+                <button type="button" class="count-btn active" onclick="selecionarQtdJogadores(2)">2 Jogadores</button>
+                <button type="button" class="count-btn" onclick="selecionarQtdJogadores(3)">3 Jogadores</button>
+                <button type="button" class="count-btn" onclick="selecionarQtdJogadores(4)">4 Jogadores</button>
+            </div>
+            <div id="player-inputs" class="player-inputs"></div>
+            <button type="button" class="confirm-btn" style="width:100%;" onclick="iniciarPartidaConfigurada()">▶ Começar Partida</button>
+        </div>
+    </div>
+
+    <div id="gameover-modal" class="modal-overlay hidden">
+        <div class="modal-card">
+            <h2 id="winner-title">🏆 Fim de Jogo!</h2>
+            <div id="end-reason" class="end-reason"></div>
+            <ul id="ranking-list" class="ranking-list"></ul>
+            <button type="button" class="confirm-btn" style="width:100%;" onclick="abrirConfiguracao()">🔄 Jogar Novamente</button>
+        </div>
+    </div>
+
+    <div id="feedback-banner" class="feedback-banner">
+        <span id="feedback-emoji" class="emoji-hero">😄</span>
+        <span id="feedback-title" class="title-text">MUITO BEM!</span>
+        <small id="feedback-subtext"></small>
+    </div>
+
+    <div class="top-bar">
+        <h1>Jogo de Montar Palavras</h1>
+        <span id="active-mode-badge" class="mode-pill">🃏 Modo: Cartas Sorteadas</span>
+        <button type="button" id="sound-toggle-btn" class="sound-toggle" onclick="alternarSom()">🔊 Som: Ligado</button>
+        <button type="button" id="install-btn" class="sound-toggle" style="display:none;" onclick="instalarApp()">📲 Instalar</button>
+    </div>
+
+    <p id="mode-instructions" class="instructions">
+        Selecione uma carta da sua mão e clique no tabuleiro para formar palavras (horizontal ou vertical).
+        O jogo prioriza as <strong>novas cartas</strong>; se não formarem sentido isolado, você pode clicar diretamente nas cartas do tabuleiro para confirmar a palavra.
+    </p>
+
+    <div class="turn-banner">
+        Vez de jogar: <span id="current-player-name">Jogador 1</span>
+    </div>
+
+    <div id="scoreboard" class="scoreboard"></div>
+
+    <div id="cards-mode-container">
+        <div id="manual-pick-banner" class="manual-pick-banner hidden">
+            <div>
+                👆 <strong>Confirmação manual ativada:</strong> as novas cartas sozinhas não formaram palavra com sentido ou precisam de letras do tabuleiro. Clique nas letras correspondentes no quadro na ordem da palavra!
+            </div>
+            <div class="picked-preview">
+                Palavra selecionada no quadro: <span id="manual-picked-word">—</span>
+            </div>
+            <div class="manual-pick-actions">
+                <button type="button" class="confirm-btn sm-btn" onclick="confirmarSelecaoManual()">✔ Confirmar Palavra Clicada</button>
+                <button type="button" class="secondary sm-btn" onclick="limparSelecaoManual()">✖ Cancelar Seleção</button>
+            </div>
+        </div>
+
+        <div id="board" class="board"></div>
+
+        <div class="controls">
+            <button type="button" class="confirm-btn" onclick="confirmarPalavra()">✔ Confirmar Palavra e Passar Vez</button>
+            <button type="button" class="secondary" onclick="devolverCartasRodada()">↩ Recolher Cartas da Rodada</button>
+            <button type="button" class="pass-btn" onclick="passarVez()">⏭ Passar a Vez</button>
+            <button type="button" class="finish-btn" onclick="encerrarManualmente()">🏁 Encerrar Partida</button>
+            <button type="button" class="secondary" onclick="abrirConfiguracao()">⚙️ Configurar / Novo Jogo</button>
+        </div>
+
+        <div class="hand-section">
+            <span class="hand-label">Mão de <span id="hand-owner-name">Jogador 1</span>:</span>
+            <div id="hand" class="hand"></div>
+        </div>
+
+        <div id="deck-info" class="deck-info"></div>
+    </div>
+
+    <div id="drag-mode-container" class="drag-mode-panel hidden">
+        <div class="drag-toolbar">
+            <div>
+                <label for="dragRowsInput">Linhas:</label>
+                <input type="number" id="dragRowsInput" min="3" max="12" value="7" inputmode="numeric">
+            </div>
+            <div>
+                <label for="dragColsInput">Colunas:</label>
+                <input type="number" id="dragColsInput" min="3" max="12" value="7" inputmode="numeric">
+            </div>
+            <button type="button" class="secondary" id="dragResizeBtn">Aplicar Grade</button>
+            <button type="button" class="secondary" id="dragShuffleBtn">Sortear Letras</button>
+            <button type="button" class="secondary" id="dragClearBtn">Limpar Seleção</button>
+        </div>
+
+        <div id="dragSelectionHint" style="font-size:12px; font-weight:bold; color:#0284c7; text-align:center;">
+            Arraste (mouse/touch) do Início ao Fim ou clique em 2 células
+        </div>
+
+        <div class="drag-board-wrapper">
+            <div id="dragBoard" class="drag-board"></div>
+        </div>
+
+        <div class="drag-form-grid">
+            <div class="drag-field">
+                <label for="dragStartSelect" style="font-size:12px; font-weight:bold; color:#1a5276;">Posição Inicial</label>
+                <select id="dragStartSelect"></select>
+            </div>
+            <div class="drag-field">
+                <label for="dragEndSelect" style="font-size:12px; font-weight:bold; color:#1a5276;">Posição Final</label>
+                <select id="dragEndSelect"></select>
+            </div>
+            <div class="drag-field full">
+                <label for="dragDirSelect" style="font-size:12px; font-weight:bold; color:#1a5276;">Direção</label>
+                <select id="dragDirSelect">
+                    <option value="AUTO">Automática (Início → Fim / Arraste)</option>
+                    <option value="H_DIR">Horizontal → (Esquerda para Direita)</option>
+                    <option value="H_ESQ">Horizontal ← (Direita para Esquerda)</option>
+                    <option value="V_BAIXO">Vertical ↓ (Cima para Baixo)</option>
+                    <option value="V_CIMA">Vertical ↑ (Baixo para Cima)</option>
+                    <option value="D_DR">Diagonal ↘ (Cima-Esq para Baixo-Dir)</option>
+                    <option value="D_DL">Diagonal ↙ (Cima-Dir para Baixo-Esq)</option>
+                    <option value="D_UR">Diagonal ↗ (Baixo-Esq para Cima-Dir)</option>
+                    <option value="D_UL">Diagonal ↖ (Baixo-Dir para Cima-Esq)</option>
+                </select>
+            </div>
+            <div class="drag-field full">
+                <label for="dragWordInput" style="font-size:12px; font-weight:bold; color:#1a5276;">Palavra Formada (editável)</label>
+                <input type="text" id="dragWordInput" placeholder="Ex.: CASA" autocomplete="off" autocapitalize="characters">
+            </div>
+        </div>
+
+        <div class="drag-preview">
+            <div>Palavra extraída: <strong id="dragExtractedPreview" class="word-out">—</strong></div>
+            <div id="dragPathSummary" style="font-size:12px; color:#555; margin-top:4px;">
+                Arraste com mouse/touch ou escolha início e fim para visualizar o trajeto.
+            </div>
+        </div>
+
+        <div class="controls">
+            <button type="button" class="confirm-btn" id="dragConfirmBtn">✔ Confirmar Palavra e Passar Vez</button>
+            <button type="button" class="secondary" id="dragSyncBtn">Ler Letras do Caminho</button>
+            <button type="button" class="pass-btn" onclick="passarVez()">⏭ Passar a Vez</button>
+            <button type="button" class="finish-btn" onclick="encerrarManualmente()">🏁 Encerrar Partida</button>
+            <button type="button" class="secondary" onclick="abrirConfiguracao()">⚙️ Configurar / Novo Jogo</button>
+        </div>
+    </div>
+
+    <div id="hangman-mode-container" class="hangman-mode-panel hidden">
+        <div class="hangman-toolbar">
+            <button type="button" class="secondary" id="hangmanNewWordBtn">🔤 Nova Palavra</button>
+            <button type="button" class="pass-btn" onclick="passarVez()">⏭ Passar a Vez</button>
+            <button type="button" class="finish-btn" onclick="encerrarManualmente()">🏁 Encerrar Partida</button>
+            <button type="button" class="secondary" onclick="abrirConfiguracao()">⚙️ Configurar / Novo Jogo</button>
+        </div>
+
+        <div class="hangman-layout">
+            <div class="hangman-svg-wrap">
+                <svg viewBox="0 0 200 240" xmlns="http://www.w3.org/2000/svg">
+                    <line class="gallow-line" x1="40" y1="220" x2="160" y2="220"/>
+                    <line class="gallow-line" x1="60" y1="220" x2="60" y2="30"/>
+                    <line class="gallow-line" x1="60" y1="30" x2="130" y2="30"/>
+                    <line class="gallow-line" x1="130" y1="30" x2="130" y2="55"/>
+                    <circle id="hm-part-head" class="head-part" cx="130" cy="75" r="20"/>
+                    <line id="hm-part-body" class="body-part" x1="130" y1="95" x2="130" y2="150"/>
+                    <line id="hm-part-arm-l" class="body-part" x1="130" y1="110" x2="105" y2="130"/>
+                    <line id="hm-part-arm-r" class="body-part" x1="130" y1="110" x2="155" y2="130"/>
+                    <line id="hm-part-leg-l" class="body-part" x1="130" y1="150" x2="108" y2="190"/>
+                    <line id="hm-part-leg-r" class="body-part" x1="130" y1="150" x2="152" y2="190"/>
+                </svg>
+            </div>
+
+            <div class="hangman-word-area">
+                <div id="hangman-word" class="hangman-word"></div>
+                <div class="hangman-stats">
+                    <span class="hit-count">✔ Acertos: <span id="hangman-hits">0</span></span>
+                    <span class="err-count">✖ Erros: <span id="hangman-errors">0</span> / 6</span>
+                </div>
+                <div id="hangman-keyboard" class="hangman-keyboard"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="status-msg" class="status-msg"></div>
+
+    <div class="history-box">
+        <strong>Palavras registradas na partida:</strong>
+        <ul id="history-list" class="history-list"></ul>
+    </div>
+
+    <script>
+        const GRID_SIZE = 8;
+        const HAND_SIZE = 7;
+        const VOWELS = ['A', 'E', 'I', 'O', 'U'];
+        const SAMPLE_LETTERS = "AEIOURSTLMNPBCDFGJVZ";
+
+        const HANGMAN_MAX_ERRORS = 6;
+        const HANGMAN_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+
+        const DRAG_DIRECTIONS = {
+            H_DIR: { dr: 0, dc: 1, label: "Horizontal → (Esq → Dir)" },
+            H_ESQ: { dr: 0, dc: -1, label: "Horizontal ← (Dir → Esq)" },
+            V_BAIXO: { dr: 1, dc: 0, label: "Vertical ↓ (Cima → Baixo)" },
+            V_CIMA: { dr: -1, dc: 0, label: "Vertical ↑ (Baixo → Cima)" },
+            D_DR: { dr: 1, dc: 1, label: "Diagonal ↘ (Cima-Esq → Baixo-Dir)" },
+            D_DL: { dr: 1, dc: -1, label: "Diagonal ↙ (Cima-Dir → Baixo-Esq)" },
+            D_UR: { dr: -1, dc: 1, label: "Diagonal ↗ (Baixo-Esq → Cima-Dir)" },
+            D_UL: { dr: -1, dc: -1, label: "Diagonal ↖ (Baixo-Dir → Cima-Esq)" }
+        };
+
+        const SMALL_WORD_EMOTICONS = [
+            { emoji: '😄', label: 'LEGAL!' },
+            { emoji: '👏', label: 'BOA PALAVRA!' },
+            { emoji: '🤩', label: 'MANDOU BEM!' },
+            { emoji: '🥳', label: 'ISSO AÍ!' },
+            { emoji: '😎', label: 'SHOW!' },
+            { emoji: '🌟', label: 'MUITO BOM!' }
+        ];
+
+        const LARGE_WORD_PRAISES = [
+            { emoji: '🏆🌟', label: 'EXCELENTE!' },
+            { emoji: '🎉🚀', label: 'ÓTIMO!' },
+            { emoji: '👑🎊', label: 'PARABÉNS!' }
+        ];
+
+        const PALAVRAS_COMUNS_CURTAS = new Set([
+            "AI", "AO", "AS", "DA", "DE", "DO", "DU", "EM", "EU", "FA", "FE", "FOI", "GO", "HA", "IA", "IR", "JA", "LA",
+            "LE", "LI", "MA", "ME", "MI", "MO", "MU", "NA", "NO", "NU", "OH", "OI", "OU", "PA", "PE", "PI", "PO", "RA",
+            "RE", "RI", "RO", "SA", "SE", "SI", "SO", "TA", "TE", "TI", "TO", "TU", "UI", "UM", "VA", "VE", "VI", "VO",
+            "ABIU", "ACAI", "ALA", "ALVO", "AMA", "AMO", "ANA", "ANO", "ARCA", "AREA", "ARTE", "ASA", "AVE", "AVO", "AZUL",
+            "BABA", "BALA", "BALE", "BOLO", "BOLA", "BOCA", "BODE", "BOTA", "BRUXA", "CABO", "CACA", "CADA",
+            "CAFE", "CAIXA", "CALA", "CAMA", "CANA", "CAO", "CAPA", "CARA", "CASA", "CATA", "CAVA", "CEMA", "CENA",
+            "CEU", "CHA", "CHAVE", "CHUVA", "CIPO", "COLA", "COMA", "COPA", "COPO", "COR", "CORPO", "COTA", "COURO",
+            "COVA", "CRUZ", "CUBO", "CUCA", "DADO", "DAMA", "DATA", "DEDO", "DELE", "DELA", "DIA", "DICA", "DOCE",
+            "DOME", "DONA", "DONO", "DOR", "DOSE", "DUAS", "DURO", "ECO", "EIXO", "ELAS", "ELES", "EMA", "ERA", "ERRO",
+            "ESSE", "ESSA", "ESTE", "ESTA", "FACA", "FADA", "FALA", "FAMA", "FASE", "FATO", "FAZ", "FEIA", "FEIO",
+            "FEIRA", "FEITO", "FESTA", "FIAP", "FICA", "FIGO", "FILA", "FILHO", "FIM", "FINA", "FINO", "FIO", "FITA",
+            "FLOR", "FOCO", "FOGO", "FOLHA", "FOME", "FONTE", "FORA", "FORCA", "FORTE", "FOSSA", "FOTO", "FRUTA",
+            "FUGA", "FUMA", "FUNDO", "FURO", "GADO", "GAIO", "GALA", "GALO", "GAMA", "GATO", "GELO", "GEMA", "GENRO",
+            "GENTE", "GIRA", "GIZ", "GLOBO", "GOL", "GOLA", "GOMA", "GOTA", "GOZO", "GRACA", "GRAMA", "GRAU",
+            "GRITO", "GRUPO", "GUIA", "HAJA", "HEROI", "HINO", "HOJE", "HORA", "HORTA", "HOTEL", "HUMOR",
+            "IDEIA", "ILHA", "IMA", "IMPAR", "INDO", "IRMA", "IRMAO", "ISCA", "ISSO", "ISTO", "ITEM", "JACA", "JAMBO",
+            "JAULA", "JEITO", "JOIA", "JOGO", "JOVEM", "JUIZ", "JUNHO", "JUNTO", "JURO", "JUSTO", "LACA", "LACO", "LADO",
+            "LAGO", "LAJE", "LAMA", "LAME", "LANA", "LANCA", "LAPA", "LATA", "LAVA", "LAVE", "LAZER", "LEAO", "LEBRE",
+            "LEI", "LEIGO", "LEITE", "LEME", "LENCO", "LENDA", "LENTE", "LENTO", "LEQUE", "LER", "LESMA", "LETRA", "LEVE",
+            "LEVO", "LIBRA", "LIDA", "LIDO", "LIGA", "LIMA", "LIMAO", "LINDA", "LINDO", "LINHA", "LIRA", "LISO",
+            "LISTA", "LIVRE", "LIVRO", "LIXA", "LIXO", "LOBO", "LOCAL", "LOGICA", "LOJA", "LOMA", "LONA", "LONGE",
+            "LOTA", "LOTE", "LOUCA", "LOUCO", "LUA", "LUGAR", "LULA", "LUPA", "LUTA", "LUXO", "MACA",
+            "MAGIA", "MAGO", "MAGRA", "MAGRO", "MAIO", "MAIS", "MALA", "MALHA", "MALO", "MALTA", "MAMA",
+            "MAMAE", "MANA", "MANCHA", "MANDA", "MANGA", "MANHA", "MANIA", "MANO", "MANSA", "MANSO", "MAPA", "MAR",
+            "MARCA", "MARE", "MARES", "MARFIM", "MARIA", "MARIO", "MASSA", "MATA", "MATO", "MAU", "MAUS", "MEIA",
+            "MEIO", "MEL", "MELAO", "MEMO", "MENINA", "MENINO", "MENOR", "MENOS", "MENTE", "MENU", "MERA", "MERO",
+            "MES", "MESA", "META", "METRO", "MEU", "MEUS", "MIA", "MICO", "MIL", "MILHO", "MIMA", "MIMO", "MINA",
+            "MINHA", "MINIMO", "MINTO", "MIRA", "MIRO", "MISSA", "MISTO", "MITO", "MODA", "MODO", "MOEDA", "MOELA",
+            "MOITA", "MOLA", "MOLDE", "MOLE", "MOLHO", "MONGE", "MONTE", "MORAL", "MORAR", "MORDA", "MORDE", "MORNA",
+            "MORNO", "MORRO", "MORTE", "MOSCA", "MOSTO", "MOTA", "MOTO", "MOURA", "MOVEL", "MUDA", "MUDO", "MUITA",
+            "MUITO", "MULA", "MULTA", "MUNDO", "MURAL", "MURO", "MUSA", "MUSEU", "MUSGO", "NADA", "NADO",
+            "NAO", "NAPO", "NATA", "NATAL", "NATO", "NAVE", "NAVIO", "NEGA", "NEGO", "NEGRO", "NELA", "NELE", "NEMA",
+            "NEMO", "NENA", "NENE", "NETA", "NETO", "NEVE", "NEVOA", "NEXO", "NINHO", "NIVEL", "NOBRE", "NOITE", "NOIVA",
+            "NOIVO", "NOME", "NONA", "NONO", "NORMA", "NORTE", "NOSSA", "NOSSO", "NOTA", "NOTAS", "NOVA", "NOVO",
+            "NUBE", "NUCA", "NUMA", "NUMAS", "NUNCA", "NUTRE", "OASIS", "OBRA", "OBRAS", "OCRE", "ODE", "ODIO",
+            "OESTE", "OLHA", "OLHO", "OLHOS", "OLIVA", "OMBRO", "ONCA", "ONDA", "ONDAS", "ONDE", "ONTEM", "OPERA",
+            "OPCAO", "OPOSTO", "ORAR", "ORDEM", "ORFA", "ORFAO", "ORGAO", "ORGULHO", "ORIGEM", "ORLA", "ORNAR", "OSSO",
+            "OSTRA", "OTIMO", "OURO", "OUSAR", "OUTRA", "OUTRO", "OUVIR", "OVAL", "OVELHA", "OVNI", "OVO", "OVOS",
+            "PACA", "PACO", "PADRE", "PAGAR", "PAGE", "PAGO", "PAI", "PAIS", "PAIXAO", "PALCO", "PALHA", "PALMA",
+            "PALMO", "PAMPA", "PANDA", "PANO", "PAPA", "PAPAI", "PAPEL", "PAR", "PARA", "PARAR", "PARDO", "PARED",
+            "PARES", "PARIR", "PARO", "PARQUE", "PARTE", "PARTO", "PASSA", "PASSO", "PASTA", "PASTO", "PATA", "PATO",
+            "PATRAO", "PATRIA", "PAUSA", "PAUTA", "PAVAO", "PAVE", "PE", "PEAO", "PECA", "PECAS", "PECO", "PEDAL",
+            "PEDE", "PEDIU", "PEDRA", "PEGA", "PEGAR", "PEGO", "PEITO", "PEIXE", "PELE", "PELES", "PELO", "PELOS",
+            "PENA", "PENAS", "PENCA", "PENSAR", "PENTE", "PEPE", "PEPINO", "PERA", "PERDA", "PERDE", "PERDO", "PERNA",
+            "PERSA", "PERTO", "PES", "PESA", "PESAR", "PESCA", "PESO", "PESOS", "PESTE", "PETALA", "PIADA",
+            "PIANO", "PIAO", "PICAR", "PICO", "PILHA", "PILAO", "PILAR", "PIMENTA", "PINA",
+            "PINCA", "PINGA", "PINGO", "PINHA", "PINHO", "PINO", "PINTA", "PINTO", "PIOR", "PIPA", "PIPO", "PIQUE",
+            "PIRES", "PISA", "PISAR", "PISO", "PISTA", "PISTAO", "PLACA", "PLANO", "PLANTA", "PLATA", "PLEBE", "PLENO",
+            "PLUMA", "PO", "POBRE", "POCA", "POCO", "PODAR", "PODE", "PODER", "PODIA", "POEMA", "POETA",
+            "POIRA", "POIS", "POLAR", "POLEN", "POLI", "POLO", "POLPA", "POLVO", "POMAR", "POMBA", "POMBO",
+            "POMO", "POMPA", "PONCA", "PONTE", "PONTO", "POPA", "POR", "PORCA", "PORCO", "POREM", "PORO", "POROS",
+            "PORTA", "PORTO", "POS", "POSE", "POSSE", "POSTA", "POSTE", "POSTO", "POTE", "POTES", "POTRO", "POUCO",
+            "POUPA", "POVO", "PRACA", "PRADO", "PRAGA", "PRAIA", "PRATA", "PRATO", "PRAZO", "PRECE", "PRECO", "PREDA",
+            "PREGA", "PREGO", "PRELO", "PRESA", "PRESO", "PRESSA", "PRESTA", "PRETO", "PREVE", "PREZA", "PREZO",
+            "PRIMA", "PRIMO", "PRISA", "PROA", "PROBO", "PROLE", "PROSA", "PROVA", "PROVE", "PROVO", "PRUMO", "PUDIM",
+            "PUDOR", "PULA", "PULAR", "PULO", "PULGA", "PULSO", "PUMA", "PUNHO", "PUNIR", "PURA",
+            "PURO", "PUXA", "PUXAR", "PUXO", "QUAIS", "QUAL", "QUANDO", "QUANTO", "QUAO", "QUARTO", "QUASE", "QUATRO",
+            "QUEDA", "QUEDAR", "QUEIJO", "QUEM", "QUENTE", "QUERO", "QUESTO", "QUETA", "QUILO", "QUINTA", "QUINTO",
+            "QUINZE", "QUITA", "QUITE", "QUITO", "RACA", "RACAO", "RACHAR", "RADAR", "RADIO", "RAIA", "RAIO", "RAIOS",
+            "RAIVA", "RAIZ", "RAIZES", "RALAR", "RALO", "RAMAL", "RAMO", "RAMOS", "RAMPA", "RANGO", "RAPAZ",
+            "RAPIDO", "RARO", "RASGA", "RASGO", "RASPA", "RASPO", "RASTO", "RATA", "RATO", "RATOS", "RAZAO", "REAIS",
+            "REAL", "REBO", "RECADO", "RECEBE", "RECEM", "RECIFE", "RECIO", "RECLAMA", "RECREIO",
+            "RECUAR", "RECUO", "REDE", "REDES", "REDOR", "REFEM", "REGA", "REGAR", "REGAZO", "REGIO",
+            "REGRA", "REI", "REINA", "REINO", "REIS", "REJA", "RELER", "REMA", "REMAR", "REMO",
+            "REMOS", "RENDA", "RENDE", "RENTE", "REPARA", "REPETE", "RESMA", "RESTO", "RETA", "RETAS",
+            "RETER", "RETO", "RETOS", "RETORNA", "REU", "REUS", "REVER", "REZA", "REZAR",
+            "REZO", "RIA", "RIBA", "RICO", "RICOS", "RIFA", "RIFAR", "RIGOR", "RIM", "RIMA", "RIMAR", "RIMAS",
+            "RIMO", "RINS", "RIO", "RIOS", "RIR", "RIRA", "RISO", "RISOS", "RITMO", "RITO", "RITOS", "RIVAL",
+            "ROA", "ROBA", "ROBO", "ROCA", "ROCAS", "ROCE", "RODA", "RODAS", "RODE", "RODO", "ROER", "ROEU",
+            "ROGAI", "ROGAR", "ROGO", "ROL", "ROLA", "ROLAR", "ROLO", "ROLOS", "ROMA", "ROMBO",
+            "ROMPE", "RONCA", "RONCO", "RONDA", "RONDO", "ROSA", "ROSAS", "ROSCA", "ROSTO", "ROTA", "ROTAS",
+            "ROTO", "ROUBA", "ROUBO", "ROUPA", "ROUPAS", "ROXO", "ROXOS", "RUA", "RUAS", "RUBRO", "RUELA", "RUGA",
+            "RUGAS", "RUGIR", "RUIM", "RUINS", "RUIVA", "RUIVO", "RUMO", "RUMOR", "RURAL", "RUSSO", "RUTA", "SABAO",
+            "SABE", "SABER", "SABIA", "SABIO", "SABOR", "SABRE", "SACA", "SACAR", "SACO", "SACOS", "SACRA", "SACRO",
+            "SADIA", "SADIO", "SAFRA", "SAGA", "SAGAZ", "SAIA", "SAIAS", "SAIDA", "SAIDO", "SAINDO", "SAIR",
+            "SAIU", "SAL", "SALA", "SALAS", "SALDO", "SALEM", "SALGA", "SALGO", "SALMO", "SALTA", "SALTO",
+            "SALVA", "SALVO", "SAMBA", "SAMBO", "SANAR", "SANCA", "SANTO", "SAPATO", "SAPO", "SAPOS", "SAQUE",
+            "SARA", "SARAR", "SARAU", "SARDA", "SARNA", "SAUDE", "SAUNA", "SE", "SEA", "SECA", "SECAS", "SECAR",
+            "SECO", "SECOS", "SEDA", "SEDAS", "SEDE", "SEDES", "SEDO", "SEGA", "SEGAR", "SEGO", "SEGUE", "SEGUI",
+            "SEGURO", "SEIO", "SEIOS", "SEIS", "SEITA", "SEIVA", "SELA", "SELAR", "SELO", "SELOS", "SELVA", "SEMANA",
+            "SEMENTE", "SEMI", "SENAO", "SENDA", "SENDO", "SENHA", "SENHOR", "SENIL", "SENSO",
+            "SENTA", "SENTE", "SENTI", "SENTO", "SEPARA", "SEQUE", "SER", "SERA", "SERAO", "SEREI", "SEREM", "SERES",
+            "SERIA", "SERIE", "SERIO", "SERRA", "SERRO", "SERVO", "SESGO", "SESSAO", "SESTA", "SETA",
+            "SETAS", "SETIMA", "SETIMO", "SETO", "SEU", "SEUS", "SEVA", "SEVERA", "SEXO", "SEXOS", "SEXTA",
+            "SEXTO", "SIGA", "SIGAM", "SIGLA", "SIGLO", "SIGMA", "SIGNO", "SILVA", "SILVO", "SIM", "SIMBOLO", "SIMPLES",
+            "SINAL", "SINTO", "SIRIO", "SIRVA", "SIRVO", "SISMO", "SISO", "SITA", "SITIO",
+            "SITO", "SO", "SOAR", "SOB", "SOBA", "SOBRA", "SOBRE", "SOCA", "SOCAR", "SOCIO", "SOCO", "SOCOS",
+            "SOFA", "SOFAS", "SOFRE", "SOFRIU", "SOGRA", "SOGRO", "SOJA", "SOL", "SOLA", "SOLAS", "SOLDA", "SOLDO",
+            "SOLE", "SOLER", "SOLFA", "SOLO", "SOLOS", "SOLTA", "SOLTO", "SOMA", "SOMAR", "SOMAS", "SOMBRA", "SOME",
+            "SOMEM", "SOMENTE", "SOMOS", "SONDA", "SONE", "SONHA", "SONHO", "SONO", "SONOS", "SOPRA", "SOPRO",
+            "SORRI", "SORRISO", "SORTE", "SORVE", "SOTAO", "SOUBE", "SUBA", "SUBAM", "SUBIA",
+            "SUBIDA", "SUBIO", "SUBIR", "SUBITO", "SUBIU", "SUBO", "SUCA", "SUCO", "SUCOS", "SUDESTE",
+            "SUECA", "SUECO", "SUGAR", "SUGERE", "SUICA", "SUICO", "SUJA", "SUJAS", "SUJAR", "SUJO", "SUJOS",
+            "SUL", "SULA", "SULCO", "SUMA", "SUMAR", "SUMAS", "SUMIA", "SUMIR", "SUMIU", "SUMO", "SUOR",
+            "SUPERA", "SUPRA", "SURDA", "SURDO", "SURFA", "SURFE", "SURGE", "SURGIU", "SURRA", "SURTA", "SURTO",
+            "SUSTA", "SUSTO", "SUTIL", "TABUA", "TACA", "TACAS", "TACO", "TACOS", "TAIS", "TAIPA",
+            "TAL", "TALA", "TALAS", "TALCO", "TALE", "TALHA", "TALHO", "TALIA",
+            "TALO", "TALOS", "TALVEZ", "TAMBA", "TAMBO", "TAMPA", "TAMPAS", "TAMPO", "TANGA", "TANGO", "TANTO", "TAO",
+            "TAPA", "TAPAR", "TAPAS", "TAPE", "TAPIA", "TAPIO", "TAPIR", "TAPO", "TARA", "TARAS", "TARDE",
+            "TARJA", "TARO", "TARRA", "TARTA", "TASCA", "TATO", "TATU", "TATUA", "TATUAGEM", "TATUOU", "TAXA", "TAXAR",
+            "TAXAS", "TAXI", "TAXIS", "TE", "TEA", "TEAR", "TEARES", "TEATRO", "TECA", "TECAS", "TECE", "TECER",
+            "TECIDO", "TECLA", "TECLAS", "TECLE", "TECLO", "TEDIO", "TEIA", "TEIAS", "TEIMA", "TEIMO",
+            "TELA", "TELAS", "TELE", "TELHA", "TELHAS", "TEM", "TEMA", "TEMAS", "TEME", "TEMER", "TEMEU", "TEMIA",
+            "TEMIDO", "TEMOR", "TEMPO", "TEMPOS", "TENAZ", "TENDE", "TENDI", "TENDO", "TENE", "TENHA", "TENHO", "TENIA",
+            "TENIS", "TENOR", "TENRA", "TENRO", "TENSA", "TENSO", "TENTA", "TENTE", "TENTO", "TENUE", "TEOR", "TER",
+            "TERA", "TERAO", "TERCA", "TERCO", "TEREI", "TEREM", "TERES", "TERIA", "TERMA", "TERMO", "TERMOS", "TERNA",
+            "TERNO", "TERRA", "TERRAS", "TESE", "TESES", "TESTA", "TESTE", "TESTES", "TETA", "TETAS",
+            "TETO", "TETOS", "TEU", "TEUS", "TEXTO", "TEXTOS", "TI", "TIA", "TIAS", "TIBIA", "TICA", "TICO", "TIDOS",
+            "TIGELA", "TIGRE", "TIJOLO", "TIL", "TIMAO", "TIME", "TIMES", "TIMIDA", "TIMIDO", "TINA", "TINHA", "TINHO",
+            "TINTA", "TINTAS", "TINTO", "TIO", "TIOS", "TIPO", "TIPOS", "TIRA", "TIRAR", "TIRAS", "TIRE", "TIRO",
+            "TIROS", "TITAN", "TITIO", "TITULO", "TOA", "TOADA", "TOALHA", "TOCA", "TOCAR", "TOCAS", "TOCO", "TOCOS",
+            "TODA", "TODAS", "TODO", "TODOS", "TOGA", "TOGAS", "TOJO", "TOLAS", "TOLDO", "TOLE", "TOLOS",
+            "TOM", "TOMA", "TOMAR", "TOMAS", "TOMBA", "TOMBE", "TOMBO", "TOMO", "TOMOS", "TONA", "TONEL", "TONICA",
+            "TONICO", "TONTA", "TONTO", "TOPA", "TOPAR", "TOPE", "TOPO", "TOPOS", "TOQUE", "TOQUES", "TORAX", "TORCA",
+            "TORCE", "TORCI", "TORCO", "TORNA", "TORNE", "TORNO", "TORO", "TOROS", "TORPE", "TORRA", "TORRE", "TORRES",
+            "TORRO", "TORTA", "TORTAS", "TORTO", "TORTOS", "TOSAR", "TOSCA", "TOSCO", "TOSSE", "TOSSI", "TOSTA", "TOSTE",
+            "TOSTO", "TOTAL", "TOTE", "TOTEM", "TOUCA", "TOUCAS", "TOURO", "TOUROS", "TRACA", "TRACE", "TRACO",
+            "TRACOS", "TRAFE", "TRAGO", "TRAGOS", "TRAIA", "TRAIR",
+            "TRAIU", "TRAJA", "TRAJE", "TRAJES", "TRAJO", "TRAMA", "TRAMAS", "TRAMO", "TRANCA", "TRANS", "TRAPE",
+            "TRAPO", "TRAPOS", "TRAS", "TRATA", "TRATE", "TRATO", "TRATOS", "TRAVA", "TRAVE", "TRAVES", "TRAVO",
+            "TRAZ", "TRAZE", "TRAZER", "TRAZIA", "TRAZIDO", "TRECHO", "TREGUA", "TREINA", "TREINO", "TREM", "TREMA",
+            "TREME", "TREMI", "TREMO", "TRENS", "TRENTA", "TREPA", "TREPE", "TREPO", "TRES", "TRETA", "TREVAS",
+            "TREVO", "TREVOS", "TRIBO", "TRIBOS", "TRICA", "TRIGO", "TRILHA", "TRILHO", "TRINA", "TRINCA", "TRINCO",
+            "TRIO", "TRIOS", "TRIPA", "TRIPAS", "TRIPE", "TRIPLO", "TRISTE", "TROCA", "TROCAS", "TROCE", "TROCO",
+            "TROCOS", "TROFA", "TROFEU", "TROLHA", "TROMBA", "TRONCO", "TRONHO", "TRONO", "TRONOS", "TROPA", "TROPAS",
+            "TROPE", "TROPO", "TROTA", "TROTE", "TROTO", "TROVA", "TROVAS", "TROVO", "TRUCO", "TRUFA", "TRUNFO",
+            "TRUQUE", "TU", "TUA", "TUAS", "TUBO", "TUBOS", "TUDO", "TUFO", "TUFOS", "TUMBA", "TUMOR",
+            "TUMULO", "TUNA", "TUNEL", "TUPA", "TUPI", "TURBA", "TURBO", "TURCO", "TURCOS", "TURFA", "TURMA", "TURMAS",
+            "TURMO", "TURNO", "TURNOS", "TURVA", "TURVO", "TUSCO", "TUTOR", "TUTU", "TUTUS", "TV", "UAI", "UFA",
+            "UIVO", "UIVOS", "ULCERA", "ULTIMA", "ULTIMO", "UM", "UMA", "UMAS", "UMIDADE", "UNAO", "UNHA", "UNHAS",
+            "UNIAO", "UNICA", "UNICAS", "UNICO", "UNICOS", "UNIDA", "UNIDAS", "UNIDO", "UNIDOS", "UNIR", "UNIS",
+            "UNIU", "UNO", "UNTAR", "UNTO", "URBE", "URBES", "URCA", "URDIR", "URGE", "URGEM", "URGIU", "URINA",
+            "URNA", "URNAS", "URSO", "URSOS", "URUBU", "URUCUM", "USADA", "USADAS", "USADO", "USADOS", "USAM", "USAR",
+            "USARA", "USAVA", "USE", "USEM", "USINA", "USINAS", "USO", "USOS", "USOU", "USTA", "USUAL", "USURA",
+            "UTERO", "UTIL", "UTEIS", "UTILIZA", "UVA", "UVAS", "VACA", "VACAS", "VACUO",
+            "VAGA", "VAGAO", "VAGAR", "VAGAS", "VAGO", "VAGOS", "VAGUE", "VAIA", "VAIAS", "VAIDADE", "VAIO",
+            "VAIVEM", "VAL", "VALE", "VALEM", "VALER", "VALES", "VALEU", "VALIA", "VALIDA", "VALIDO", "VALOR", "VALSA",
+            "VALVA", "VAMOS", "VANDA", "VAO", "VAOS", "VAPOR", "VARA", "VARAL", "VARAS", "VARIA", "VARIO", "VARIOS",
+            "VARRA", "VARRE", "VARRI", "VARRO", "VARZEA", "VASCO", "VASO", "VASOS", "VASTA", "VASTO", "VASTOS",
+            "VATA", "VAU", "VAUS", "VAZA", "VAZAR", "VAZAS", "VAZIA", "VAZIAS", "VAZIO", "VAZIOS", "VAZOU", "VE",
+            "VEADO", "VEADOS", "VEDA", "VEDAR", "VEDO", "VEEM", "VEIA", "VEIAS", "VEICULO", "VEIO", "VEIOS", "VEJA",
+            "VEJAM", "VEJO", "VELA", "VELAR", "VELAS", "VELHA", "VELHAS", "VELHO", "VELHOS", "VELOZ", "VEM", "VEMOS",
+            "VENA", "VENAL", "VENCA", "VENCE", "VENCI", "VENCO", "VENDA", "VENDAS", "VENDE", "VENDI", "VENDO",
+            "VENENO", "VENHA", "VENHAM", "VENHO", "VENIA", "VENOSA", "VENTA", "VENTE", "VENTO", "VENTOS", "VENTRE",
+            "VER", "VERA", "VERAO", "VERBA", "VERBAS", "VERBO", "VERBOS", "VERDE", "VERDES", "VEREDA",
+            "VEREI", "VEREM", "VERES", "VERGA", "VERIA", "VERME", "VERMES", "VERMUTE", "VERNA", "VERO", "VERSA",
+            "VERSAO", "VERSO", "VERSOS", "VERTE", "VERTI", "VERTO", "VESGA", "VESGO", "VESPA", "VESPAS", "VESTE",
+            "VESTI", "VESTO", "VETA", "VETAR", "VETO", "VETOS", "VETOR", "VEU", "VEUS", "VEXA", "VEXAR", "VEXO",
+            "VIA", "VIAJA", "VIAJE", "VIAJO", "VIAM", "VIAS", "VIBRA", "VIBRE", "VIBRO", "VICIO", "VICIOS", "VIDA",
+            "VIDAS", "VIDEO", "VIDEOS", "VIDRO", "VIDROS", "VIEIRA", "VIELA", "VIELAS", "VIENA", "VIER",
+            "VIERA", "VIERAM", "VIES", "VIGA", "VIGAR", "VIGAS", "VIGIA", "VIGIE", "VIGIO", "VIGOR", "VIL", "VILE",
+            "VILES", "VILHA", "VILIA", "VILLA", "VILMA", "VIM", "VIMOS", "VINCO", "VINDA", "VINDE", "VINDO",
+            "VINGA", "VINGO", "VINHA", "VINHAS", "VINHO", "VINHOS", "VINTE", "VIOLA", "VIOLAO", "VIOLE", "VIOLINO",
+            "VIR", "VIRA", "VIRAO", "VIRAR", "VIRAS", "VIREI", "VIREM", "VIRES", "VIRGEM", "VIRIA", "VIRIL",
+            "VIRIU", "VIRO", "VIROU", "VIRTUDE", "VIRUS", "VIS", "VISA", "VISAR", "VISAS", "VISAO",
+            "VISCO", "VISGO", "VISITA", "VISO", "VISOR", "VISTA", "VISTAS", "VISTO", "VISTOS", "VITA", "VITAL",
+            "VITIMA", "VITREA", "VITRIO", "VIUVA", "VIUVO", "VIVA", "VIVAM", "VIVAR", "VIVAS", "VIVAZ", "VIVE",
+            "VIVEM", "VIVER", "VIVEU", "VIVIA", "VIVIDA", "VIVIDO", "VIVO", "VIVOS", "VIZINHA", "VIZINHO", "VOA",
+            "VOADO", "VOAM", "VOAR", "VOARA", "VOAVA", "VOCAL", "VOCE", "VOCES", "VODA", "VOGA", "VOGAL",
+            "VOGAR", "VOGAS", "VOGUE", "VOLEI", "VOLTA", "VOLTAS", "VOLTE", "VOLTO", "VOLTS", "VOLUME", "VOMITA",
+            "VOMITO", "VONTADE", "VOO", "VOOS", "VOOU", "VORAZ", "VOSA", "VOSCO", "VOSSA", "VOSSO", "VOTA", "VOTAR",
+            "VOTAS", "VOTO", "VOTOS", "VOTOU", "VOZ", "VOZES", "VULCAO", "VULGAR", "VULGO", "VULTO", "VULTOS",
+            "XADREZ", "XALE", "XALES", "XARA", "XAROPE", "XAXIM", "XENON", "XERIFE", "XEXEU", "XICARA", "XINGA",
+            "XINGO", "XODO", "XOGUM", "ZAGA", "ZAGAS", "ZAGUE", "ZAI", "ZANGA", "ZANGO", "ZANZA", "ZANZE", "ZANZO",
+            "ZARPA", "ZARPO", "ZEBRA", "ZEBRAS", "ZELA", "ZELAR", "ZELO", "ZELOS", "ZENIT", "ZERA", "ZERAR", "ZERO",
+            "ZEROS", "ZEROU", "ZINCO", "ZINIA", "ZOA", "ZOAR", "ZOMBA", "ZOMBO", "ZONA", "ZONAS", "ZONZA", "ZONZO",
+            "ZOOM", "ZORRA", "ZUMBI", "ZUMBIDO", "ZUNIA", "ZUNIR", "ZUNIU", "ZURRA", "ZURRO"
+        ]);
+
+        const DICIONARIO_6_MAIS = new Set([
+            "ABACATE", "ABACAXI", "ABELHA", "ABISMO", "ACACIA", "ACEROLA", "AGULHA", "ALAMEDA", "ALECRIM", "ALFACE", "ALFAJOR",
+            "ALFINETE", "ALGODAO", "ALICATE", "ALMOFADA", "AMARELO", "AMENDOA", "AMENDOIM", "AMIZADE", "ANCHOVA", "ANDORINHA",
+            "ANEMONA", "ANGULO", "ANIMAL", "ANIVERSARIO", "ANTENA", "ANTIGA", "ANTIGO", "ANUVEM", "APARELHO", "APETITE",
+            "APLAUDIR", "APLAUSO", "APOSTILA", "APRENDER", "APRENDIZ", "AQUARIO", "ARANHA", "ARBUSTO", "ARCOIRIS", "ARGOLA",
+            "ARMADILHA", "ARMARIO", "ARMAZEM", "ARQUIVO", "ARROBA", "ARTISTA", "ARVORE", "ASPIRINA", "ASSUNTO", "ATLETA",
+            "ATMOSFERA", "ATRASO", "AUMENTO", "AURORA", "AUSENCIA", "AUTOBUS", "AUTONOMO", "AVENIDA", "AVENTURA", "AVESTRUZ",
+            "AZEITE", "AZEITONA", "AZULEJO", "BACURI", "BACTERIA", "BAGACO", "BAGAGEM", "BAILARINA", "BAINHA", "BALANCA", "BALCONISTA",
+            "BALEIA", "BALIZA", "BANANA", "BANANADA", "BANDEIRA", "BANDEJA", "BANHEIRA", "BANHEIRO", "BANQUETE", "BARATA",
+            "BARBEIRO", "BARRACA", "BARRANCO", "BARREIRA", "BARRIGA", "BARRIL", "BATATA", "BATATINHA", "BATERIA", "BATIDA",
+            "BAUNILHA", "BEBEDOURO", "BELEZA", "BELISCAR", "BENGALA", "BERCEO", "BERIMBAU", "BESOURO", "BEXIGA", "BIBLIOTECA",
+            "BICICLETA", "BIGODE", "BILHETE", "BIOLOGIA", "BIRIBA", "BISCOITO", "BISNETO", "BISTURI", "BOIADA", "BOLETIM", "BOLICHE",
+            "BOLINHA", "BOMBEIRO", "BONECA", "BONECO", "BONITO", "BORBOLETA", "BORDADO", "BORRACHA", "BOTAOS", "BOTICA",
+            "BOTIJAO", "BRACADEIRA", "BRANCO", "BRASIL", "BRINCAR", "BRINQUEDO", "BROCOLIS", "BRONZE", "BUBALINO", "BUFALO",
+            "BULHAO", "BURACO", "BURLAR", "BUSCAR", "BUSSOLA", "BUZINA", "CABANA", "CABECA", "CABECALHO", "CABELO",
+            "CABIDE", "CACAU", "CACHOEIRA", "CACHORRO", "CADEADO", "CADEIRA", "CADERNO", "CADILLAC", "CAFEZAL", "CAIPIRA",
+            "CAIXOTE", "CALANGO", "CALCADA", "CALCADOS", "CALDEIRA", "CALENDARIO", "CALORAO", "CAMADA", "CAMALEAO", "CAMARAO",
+            "CAMARIM", "CAMELIA", "CAMELO", "CAMERA", "CAMINHO", "CAMINHONEIRO", "CAMISA", "CAMISETA", "CAMPANHA", "CAMPEA",
+            "CAMPEAO", "CAMPING", "CANALETA", "CANCAO", "CANDIDA", "CANDIDO", "CANECA", "CANELA", "CANETA", "CANHAO",
+            "CANIVETE", "CANSADO", "CANTAR", "CANTEIRO", "CANTIGA", "CANTINA", "CANTOR", "CAPACETE", "CAPACIDADE", "CAPITAL",
+            "CAPITAO", "CAPIVARA", "CAPRICHO", "CAPSULA", "CAPTURA", "CARACOL", "CARACTER", "CARAMELO", "CARANGUEJO", "CARAVANA",
+            "CARBONO", "CARDAPIO", "CARECA", "CARIDADE", "CARINHO", "CARNEIRO", "CARNIVORO", "CARONA", "CARPETE", "CARREIRA",
+            "CARRETA", "CARRINHO", "CARTAS", "CARTEIRA", "CARTEIRO", "CARTILHA", "CARTOLINA", "CARTUCHOS", "CARVALHO", "CASAMENTO",
+            "CASCATA", "CASEBRE", "CASULO", "CATARATA", "CATAVENTO", "CATEDRAL", "CATEGORIA", "CAVALGAR", "CAVALO", "CAVERNA",
+            "CEBOLA", "CEBOLINHA", "CEDULA", "CEGONHA", "CELEBRO", "CELULAR", "CEMITERIO", "CENARIO", "CENOURA", "CENTAVO",
+            "CENTENA", "CENTOPEIA", "CENTRO", "CERAMICA", "CEREAIS", "CEREBRO", "CEREJA", "CERIMONIAS", "CERVEJA", "CHACARA",
+            "CHALEIRA", "CHAMADA", "CHAMAR", "CHAMINE", "CHAMPANHE", "CHANCE", "CHAPEU", "CHARME", "CHAVEIRO", "CHAVISTA",
+            "CHEGADA", "CHEGAR", "CHEIRO", "CHEQUE", "CHICLETE", "CHICOTE", "CHINELO", "CHOCOLATE", "CHORAR", "CHUVEIRO",
+            "CICATRIZ", "CICLISTA", "CIDADA", "CIDADAO", "CIDADE", "CIENCIA", "CIENTISTA", "CIGARRA", "CILINDRO", "CIMENTO",
+            "CINEMA", "CINTURA", "CIRCULO", "CIRURGIA", "CLARAO", "CLAREZA", "CLASSE", "CLASSICO", "CLEMENTE", "CLIMATICO",
+            "COBERTA", "COBERTOR", "COBRADOR", "COCADA", "COELHO", "COGUMELO", "COINCIDENCIA", "COITADO", "COLECAO", "COLEGA",
+            "COLEGIO", "COLEIRA", "COLERA", "COLHEITA", "COLHER", "COLINA", "COLISAO", "COLMEIA", "COLONIA", "COLORIDO",
+            "COLUNA", "COMANDO", "COMBINAR", "COMBUSTIVEL", "COMEDIA", "COMENTARIO", "COMERCIAL", "COMETA", "COMIDA", "COMISSAO",
+            "COMODIDADE", "COMODO", "COMPACTO", "COMPANHEIRO", "COMPARAR", "COMPARTILHAR", "COMPENSA", "COMPETIR", "COMPLETO", "COMPLEXO",
+            "COMPLICADO", "COMPORTA", "COMPOSI", "COMPRA", "COMPRAR", "COMPREENDER", "COMPROMISSO", "COMPUTADOR", "COMUNIDADE", "CONCHA",
+            "CONCORDAR", "CONCRETO", "CONCURSO", "CONDICAO", "CONDUTOR", "CONECTAR", "CONEXAO", "CONFEITO", "CONFERIR", "CONFIANCA",
+            "CONFIAR", "CONFLITO", "CONFORTO", "CONFUSAO", "CONGELAR", "CONGRESSO", "CONHECER", "CONHECIMENTO", "CONJUNTO", "CONQUISTA",
+            "CONSCIENTE", "CONSEGUIR", "CONSELHO", "CONSERVAR", "CONSIDERAR", "CONSOLO", "CONSONANTE", "CONSTANTE", "CONSTRUIR", "CONSULTA",
+            "CONTADOR", "CONTATO", "CONTEMPLAR", "CONTENTAMENTO", "CONTENTE", "CONTER", "CONTESTAR", "CONTINENTE", "CONTINUAR", "CONTORNO",
+            "CONTRARIO", "CONTRATO", "CONTROLE", "CONVERSA", "CONVERSAR", "CONVIDAR", "CONVITE", "COOPERATIVA", "COPACABANA", "COPINHO",
+            "CORACAO", "CORAGEM", "CORDEIRO", "COREIA", "CORRECAO", "CORREDOR", "CORREIO", "CORRENTE", "CORRER", "CORRIDA",
+            "CORRIGE", "CORRUPCAO", "CORTINA", "COSMETICO", "COSTELA", "COSTURA", "COZINHA", "COZINHAR", "COZINHEIRO", "CRECHE",
+            "CREDITO", "CREMOSO", "CRENCA", "CRESCENTE", "CRESCER", "CRESCIMENTO", "CRIACAO", "CRIADOR", "CRIATURA", "CRIMINOSO",
+            "CRISTAL", "CRITERIO", "CRITICA", "CROCODILO", "CRONICA", "CRONOMETRO", "CRUZEIRO", "CUBICO", "CUIDADO", "CUIDAR",
+            "CULINARIA", "CULPADO", "CULTURA", "CULTURAL", "CUPUACU", "CURIOSO", "CURRICULO", "CURSOS", "DALMATAS", "DAMASCO",
+            "DANCAR", "DANCARINO", "DANGER", "DEBAIXO", "DEBATE", "DECADA", "DECEPCAO", "DECIDIR", "DECISAO", "DECLARAR",
+            "DECORACAO", "DEDICACAO", "DEDICAR", "DEFEITO", "DEFENDER", "DEFESA", "DEFINIR", "DEIXAR", "DELFINO", "DELICADO",
+            "DELICIA", "DELICIOSO", "DEMANDA", "DEMOCRACIA", "DEMONIO", "DEMORA", "DEMORAR", "DENTISTA", "DENTRO", "DEPOIS",
+            "DEPOSITO", "DEPRESSAO", "DEPUTADO", "DERROTA", "DESAFIO", "DESAGRADAVEL", "DESANIMAR", "DESAPARECER", "DESASTROSO", "DESCANSAR",
+            "DESCANSO", "DESCARTAR", "DESCER", "DESCIDA", "DESCOBERTA", "DESCOBRIR", "DESCONFIAR", "DESCONHECIDO", "DESCONTO", "DESCREVER",
+            "DESCRICAO", "DESEJAR", "DESEJO", "DESEMPENHO", "DESENHAR", "DESENHO", "DESENVOLVER", "DESERTO", "DESESPERO", "DESFAZER",
+            "DESFILE", "DESFORRA", "DESGASTE", "DESGOSTO", "DESIGN", "DESILUSAO", "DESISTIR", "DESLIZAR", "DESMANCHAR", "DESMATAMENTO",
+            "DESMEJORAR", "DESOBEDECER", "DESORDEM", "DESPACHO", "DESPEDIDA", "DESPEJAR", "DESPENHAR", "DESPERDICIO", "DESPERTAR", "DESPESA",
+            "DESPIDA", "DESPREZO", "DESTAQUE", "DESTINO", "DESTRUIR", "DESVIO", "DETALHE", "DETECTOR", "DETERMINAR", "DETESTAR",
+            "DEVAGAR", "DEVERAS", "DEVOLVER", "DEVORAR", "DEZENAS", "DIABETE", "DIABETES", "DIAGNOSTICO", "DIAGRAMA", "DIALOGO",
+            "DIAMANTE", "DIARIO", "DIBUJO", "DICIONARIO", "DIDATICO", "DIFERENCA", "DIFERENTE", "DIFICIL", "DIFICULDADE", "DIFUNDIR",
+            "DIGNIDADE", "DINAMICA", "DINAMICO", "DINHEIRO", "DINOSAURIO", "DINOSSAURO", "DIRECAO", "DIREITO", "DIRETOR", "DIRETORIA",
+            "DIRIGIR", "DISCIPLINA", "DISCORDAR", "DISCURSO", "DISCUSSAO", "DISCUTIR", "DISFARCE", "DISPARAR", "DISPENSA", "DISPONIVEL",
+            "DISPOSICAO", "DISPUTA", "DISTANCIA", "DISTANTE", "DISTINGUIR", "DISTRIBUIR", "DISTRITO", "DIVERSAO", "DIVERSIDADE", "DIVERSO",
+            "DIVERTIDO", "DIVERTIR", "DIVIDIR", "DIVISAO", "DIVORCIO", "DOACAO", "DOADOR", "DOENCA", "DOENTE", "DOIDICE",
+            "DOLOROSO", "DOMINAR", "DOMINGO", "DOMINIO", "DONZELA", "DORMINDO", "DORMIR", "DORMITORIO", "DOSAGEM", "DOUTOR",
+            "DOUTRINA", "DRAGAO", "DRAMATICO", "DUPLICAR", "DURACAO", "DURADOURO", "DUVIDA", "DUVIDAR", "ECLIPSE", "ECLIPSES",
+            "ECOLOGIA", "ECONOMIA", "ECONOMICO", "EDICAO", "EDIFICIO", "EDITORA", "EDUCACAO", "EDUCADO", "EDUCADOR", "EFEITO",
+            "EFICAZ", "EFICIENTE", "EGOISMO", "ELEGANTE", "ELEICAO", "ELEITOR", "ELETRICIDADE", "ELETRICO", "ELETRONICO", "ELEVADOR",
+            "ELEVAR", "ELIMINAR", "ELOGIO", "EMBAIXADOR", "EMBALAGEM", "EMBARCAR", "EMBLEMA", "EMBRULHO", "EMERGENCIA", "EMIGRANTE",
+            "EMOCAO", "EMOCIONANTE", "EMPATE", "EMPENHO", "EMPREGADO", "EMPREGO", "EMPRESA", "EMPRESARIO", "EMPRESTIMO", "EMPURRAR",
+            "ENCANTADOR", "ENCANTAR", "ENCARREGADO", "ENCERAR", "ENCERRAR", "ENCHENTE", "ENCHER", "ENCONTRAR", "ENCONTRO", "ENCORAJAR",
+            "ENDERECO", "ENERGETICO", "ENERGIA", "ENFADONHO", "ENFAIXAR", "ENFEITE", "ENFERMEIRA", "ENFERMEIRO", "ENFIAR", "ENFRENTAR",
+            "ENGANAR", "ENGANO", "ENGENHEIRO", "ENGENHO", "ENGOLIR", "ENGRACADO", "ENIGMA", "ENORME", "ENQUANTO", "ENRIQUECER",
+            "ENROLAR", "ENSAIAR", "ENSAIO", "ENSINAR", "ENSINO", "ENTENDER", "ENTENDIMENTO", "ENTERRO", "ENTIDADE", "ENTRADA",
+            "ENTRAR", "ENTREGA", "ENTREGAR", "ENTRETANTO", "ENTREVISTA", "ENTRISTECER", "ENTUSIASMO", "ENVELOPE", "ENVIAR", "ENVOLVER",
+            "ENXADA", "ENXERGAR", "ENXOVAL", "EPIDEMIA", "EPISODIO", "EQUILIBRIO", "EQUIPAMENTO", "EQUIPE", "ERUPCAO", "ESCADA",
+            "ESCALA", "ESCALAR", "ESCANDALO", "ESCAPAR", "ESCARRA", "ESCAVA", "ESCOLAR", "ESCOLHA", "ESCOLHER", "ESCONDER",
+            "ESCONDERIJO", "ESCOVA", "ESCOVAR", "ESCRITOR", "ESCRITORIO", "ESCRITURA", "ESCUDO", "ESCURIDAO", "ESCURO", "ESCUTAR",
+            "ESFORCADO", "ESFORCO", "ESGOTAR", "ESMALTE", "ESMERALDA", "ESPACO", "ESPACOSO", "ESPADA", "ESPALHAR", "ESPANTAR",
+            "ESPANTO", "ESPARSO", "ESPECIAL", "ESPECIE", "ESPELHO", "ESPERA", "ESPERANCA", "ESPERAR", "ESPERTO", "ESPESSURA",
+            "ESPINAFRE", "ESPINHA", "ESPINHO", "ESPIRITO", "ESPIRRO", "ESPONJA", "ESPORTE", "ESPOSA", "ESPOSO", "ESPUMA",
+            "ESQUECER", "ESQUEMA", "ESQUERDA", "ESQUILO", "ESQUINA", "ESTABILIDADE", "ESTACAO", "ESTADIO", "ESTADO", "ESTAGIO",
+            "ESTANTE", "ESTATUA", "ESTATURA", "ESTAVA", "ESTAVEIS", "ESTAVEL", "ESTEIRA", "ESTENDER", "ESTENDIDO", "ESTENOGRAFIA",
+            "ESTERNUDO", "ESTILO", "ESTIMULAR", "ESTOJO", "ESTOMAGO", "ESTOQUE", "ESTORNO", "ESTRADA", "ESTRANGEIRO", "ESTRANHO",
+            "ESTRATEGIA", "ESTRELA", "ESTRELADO", "ESTRESSE", "ESTRUTURA", "ESTUDANTE", "ESTUDAR", "ESTUDIO", "ESTUDO", "ESTUFA",
+            "ETERNO", "ETIQUETA", "EUFORIA", "EUROPA", "EVACUAR", "EVAPORAR", "EVENTO", "EVIDENCIA", "EVITAR", "EVOLUCAO",
+            "EVOLUIR", "EXAGERAR", "EXAGERO", "EXCECAO", "EXCELENTE", "EXCESSIVO", "EXCESSO", "EXCITANTE", "EXCLAMAR", "EXCLUIR",
+            "EXCURSAO", "EXECUTAR", "EXEMPLO", "EXERCICIO", "EXERCICIOS", "EXERCITO", "EXIBICAO", "EXIBIR", "EXIGENCIA", "EXIGIR",
+            "EXISTENCIA", "EXISTIR", "EXOTICO", "EXPANSAO", "EXPEDICAO", "EXPERIENCIA", "EXPERIMENTO", "EXPLICACAO", "EXPLICAR", "EXPLODIR",
+            "EXPLORACAO", "EXPLORADOR", "EXPLORAR", "EXPLOSAO", "EXPORTAR", "EXPRESSAO", "EXPRESSAR", "EXPULSAR", "EXTENSAO", "EXTENSO",
+            "EXTERIOR", "EXTERNO", "EXTINGUIR", "EXTINTO", "EXTRATO", "EXTREMO", "FABRICA", "FABRICACAO", "FABRICAR", "FABULA",
+            "FACADA", "FACILIDADE", "FACILITAR", "FALCAO", "FALECER", "FALHAR", "FALIDO", "FALSIDADE", "FALTAR", "FAMILIA",
+            "FAMILIAR", "FAMINTO", "FAMOSO", "FANTASIA", "FANTASMA", "FANTASTICO", "FARINHA", "FARMACEUTICO", "FARMACIA", "FARROPA",
+            "FASCINANTE", "FASTIO", "FATIGA", "FATORES", "FAVORAVEL", "FAVORITO", "FAZENDA", "FAZENDEIRO", "FEBRIL", "FECHADO",
+            "FECHADURA", "FECHAR", "FECUNDAR", "FEIJAO", "FEIRANTE", "FEITICEIRO", "FEITICO", "FELICIDADE", "FELINO", "FEMININO",
+            "FENOMENO", "FERIAS", "FERIDO", "FERIMENTO", "FERMENTO", "FERRAMENTA", "FERREIRO", "FERROVIA", "FERTIL", "FERVENTE",
+            "FERVER", "FESTIVAL", "FEUDAL", "FEVEREIRO", "FICACAO", "FICCAO", "FIGADO", "FIGUEIRA", "FIGURA", "FIGURINHA",
+            "FILEIRA", "FILHOTE", "FILOSOFIA", "FILTRO", "FINALIDADE", "FINALIZAR", "FINANCAS", "FINANCEIRO", "FINGIR", "FIRMEZA",
+            "FISCAL", "FISICA", "FISICO", "FISIOLOGIA", "FIVELA", "FIXACAO", "FLAMENGO", "FLANELA", "FLAUTA", "FLECHA",
+            "FLEXIVEL", "FLORESTA", "FLORICULTURA", "FLORIDO", "FLUTUAR", "FOGUETE", "FOLCLORE", "FOLHAGEM", "FOLHINHA", "FORCAR",
+            "FORMACAO", "FORMADO", "FORMAL", "FORMAR", "FORMATO", "FORMIGA", "FORMIGUEIRO", "FORMOSA", "FORMOSO", "FORMULA",
+            "FORNECER", "FORRAGEIRA", "FORTALEZA", "FORTUNA", "FOSFORO", "FOSSIL", "FOTOGRAFIA", "FOTOGRAFO", "FRACAO", "FRACASSO",
+            "FRAGANCIA", "FRAGIL", "FRAGMENTO", "FRALDA", "FRANGO", "FRANQUEZA", "FRASCO", "FRATERNO", "FRAUDE", "FRENTE",
+            "FREQUENCIA", "FREQUENTE", "FRESCO", "FRESCURA", "FRESTA", "FRIEZA", "FRIGIDEIRA", "FRITAR", "FRONTEIRA", "FRUTIFICAR",
+            "FRUTOS", "FULANO", "FUMACA", "FUNCAO", "FUNCIONAR", "FUNCIONARIO", "FUNDACAO", "FUNDAMENTAL", "FUNDAR", "FUNERAL",
+            "FURACAO", "FURIOSO", "FUTEBOL", "FUTURO", "GABINETE", "GAFANHOTO", "GAIOLA", "GAIVOTA", "GALAXY", "GALEAO",
+            "GALERIA", "GALINHA", "GALINHEIRO", "GALOPAR", "GALOPE", "GANANCIA", "GANCHO", "GANHAR", "GARAGEM", "GARANTIA",
+            "GARANTIR", "GARCOM", "GARGANTA", "GARRAFA", "GARRINCHA", "GARROTE", "GASOLINA", "GASTADOR", "GASTAR", "GATILHO",
+            "GAVETA", "GAVIAO", "GAZELA", "GELADEIRA", "GELADO", "GELATINA", "GELEIA", "GENEROSO", "GENETICA", "GENIAL",
+            "GEOGRAFIA", "GEOLOGIA", "GEOMETRIA", "GERACAO", "GERADOR", "GERENTE", "GERMINAR", "GESTACAO", "GESTAO", "GIGANTE",
+            "GINASTICA", "GIRASSOL", "GLACIAL", "GLANDULA", "GLOBAL", "GLORIA", "GLORIOSO", "GOIABA", "GOIABEIRA", "GOLFINHO",
+            "GONDOLA", "GONZAGA", "GORDURA", "GORILA", "GOSTAR", "GOSTOSO", "GOTEIRA", "GOVERNADOR", "GOVERNAR", "GOVERNO",
+            "GRACIOSO", "GRADUAL", "GRAFICO", "GRAFITE", "GRAMADO", "GRAMPO", "GRANADA", "GRANDE", "GRANDEZA", "GRANIZO",
+            "GRANJA", "GRATIDAO", "GRATUITO", "GRAVACAO", "GRAVAR", "GRAVIDA", "GRAVIDADE", "GRAVURA", "GRAVIOLA", "GRELHA", "GREMIO",
+            "GRINGO", "GRITAR", "GROSSO", "GROSSURA", "GRUDAR", "GUARDA", "GUARDACHUVA", "GUARDAR", "GUARDIAO", "GUERRA",
+            "GUERREIRO", "GUILHOTINA", "GUINCHO", "GUITARRA", "GULOSO", "HABITACAO", "HABITANTE", "HABITAR", "HABITO", "HAMBURGUER",
+            "HARMONIA", "HARMONICO", "HECTARE", "HELICOPTERO", "HEMISFERIO", "HEMORRAGIA", "HERANCA", "HERBICIDA", "HERDEIRO", "HEREGE",
+            "HEROICO", "HEROINA", "HESITAR", "HIBRIDO", "HIDRATANTE", "HIDRATAR", "HIDRAULICO", "HIDROGENIO", "HIGIENE", "HIGIENICO",
+            "HIPERMERCADO", "HIPNOTIZAR", "HIPOPOTAMO", "HISTORIA", "HISTORICO", "HOLOFOTE", "HOMENAGEM", "HOMOGENE", "HONESTIDADE", "HONESTO",
+            "HONRADO", "HONRAR", "HORARIO", "HORIZONTE", "HORMONIO", "HORRIVEL", "HORROR", "HORTALICA", "HORTELAN", "HOSPITAL",
+            "HOSTIL", "HUMANO", "HUMILDADE", "HUMILDE", "HUMORISTA", "IDEARIO", "IDENTICO", "IDENTIDADE", "IDENTIFICAR", "IDIOMA",
+            "IDIOTA", "IGNICAO", "IGNORANCIA", "IGNORANTE", "IGNORAR", "IGREJA", "IGUALAR", "IGUALDADE", "IGUANA", "ILUMINACAO",
+            "ILUMINAR", "ILUSAO", "ILUSTRACAO", "ILUSTRAR", "IMAGEM", "IMAGINACAO", "IMAGINAR", "IMAGINARIO", "IMBECIL", "IMENSO",
+            "IMIGRANTE", "IMIGRAR", "IMITACAO", "IMITAR", "IMOVEL", "IMPACTO", "IMPASSIVEL", "IMPEDIR", "IMPERADOR", "IMPERIAL",
+            "IMPERIO", "IMPERMEAVEL", "IMPLANTAR", "IMPLEMENTAR", "IMPLICAR", "IMPONENTE", "IMPORTANCIA", "IMPORTANTE", "IMPORTAR", "IMPOSTO",
+            "IMPRESSAO", "IMPRESSIONANTE", "IMPRESSORA", "IMPRIMIR", "IMPROVISAR", "IMPULSO", "IMUNIDADE", "INACREDITAVEL", "INALAR", "INATIVIDADE",
+            "INATIVO", "INCENDIO", "INCENTIVO", "INCERTO", "INCIDENTE", "INCLINAR", "INCLUIR", "INCLUSAO", "INCLUSIVE", "INCOMODAR",
+            "INCOMODO", "INCOMPLETO", "INCONSCIENTE", "INCORRETO", "INCRIVEL", "INCUBADORA", "INDAGAR", "INDECISO", "INDEPENDENCIA", "INDEPENDENTE",
+            "INDICACAO", "INDICADOR", "INDICAR", "INDICE", "INDIGENA", "INDIGNACAO", "INDIRETO", "INDIVIDUAL", "INDIVIDUO", "INDOLE",
+            "INDUSTRIA", "INDUSTRIAL", "INFANCIA", "INFANTIL", "INFARTO", "INFECCAO", "INFELICIDADE", "INFELIZ", "INFERIOR", "INFERNO",
+            "INFESTACAO", "INFINITO", "INFLACAO", "INFLAMAR", "INFLUENCIA", "INFLUENCIAR", "INFORMACAO", "INFORMAL", "INFORMAR", "INFORMATICA",
+            "INFRAESTRUTURA", "INGENUO", "INGREDIENTE", "INGRESSO", "INICIAL", "INICIAR", "INICIATIVA", "INICIO", "INJECAO", "INJETAR",
+            "INJUSTICA", "INJUSTO", "INOCENTE", "INOVACAO", "INOVADOR", "INOVAR", "INSETO", "INSIGHT", "INSISTENCIA", "INSISTIR",
+            "INSPECAO", "INSPECIONAR", "INSPIRACAO", "INSPIRAR", "INSTALACAO", "INSTALAR", "INSTANCIA", "INSTANTE", "INSTINTO", "INSTITUICAO",
+            "INSTITUTO", "INSTRUCAO", "INSTRUMENTO", "INSULTO", "INTACTO", "INTEGRACAO", "INTEGRAL", "INTEGRAR", "INTEGRIDADE", "INTEIRO",
+            "INTELECTUAL", "INTELIGENCIA", "INTELIGENTE", "INTENCAO", "INTENCIONAL", "INTENSIDADE", "INTENSO", "INTENTAR", "INTERACAO", "INTERAGIR",
+            "INTERCAMBIO", "INTERESSANTE", "INTERESSAR", "INTERESSE", "INTERFERIR", "INTERIOR", "INTERMEDIARIO", "INTERNACIONAL", "INTERNO", "INTERPRETAR",
+            "INTERROMPER", "INTERVALO", "INTERVENCAO", "INTIMIDADE", "INTIMO", "INTOLERANCIA", "INTRIGA", "INTRODUCAO", "INTRODUZIR", "INTRUSO",
+            "INTUICAO", "INTUITIVO", "INVADIR", "INVALIDO", "INVASAO", "INVENCAO", "INVENTAR", "INVENTARIO", "INVENTO", "INVENTOR",
+            "INVERNO", "INVESTIDOR", "INVESTIGACAO", "INVESTIGAR", "INVESTIMENTO", "INVESTIR", "INVISIVEL", "INVITACAO", "INVOCAR", "INVOLUNTARIO",
+            "IRONIA", "IRONICO", "IRREGULAR", "IRRITAR", "ISOLADO", "ISOLAMENTO", "ISOLAR", "ISQUEIRO", "ISRAEL", "ITINERARIO",
+            "JABUTI", "JACARE", "JAGUAR", "JANEIRO", "JANELA", "JANGADA", "JANTAR", "JARDIM", "JARDINEIRO", "JASMIM",
+            "JAVALI", "JENIPAPO", "JEREMIAS", "JIBOIA", "JOELHO", "JOGADOR", "JORNADA", "JORNAL", "JORNALISTA", "JUBILO",
+            "JUDAISMO", "JUDICIAL", "JUDICIARIO", "JULGAMENTO", "JULGAR", "JUNTAR", "JURAMENTO", "JURIDICO", "JUSTICA", "JUSTIFICAR",
+            "JUVENIL", "JUVENTUDE", "KARATE", "KETCHUP", "LABIRINTO", "LABORATORIO", "LACRAIA", "LACTACAO", "LADRAO", "LAGARTO",
+            "LAGOSTA", "LAGRIMA", "LAMINA", "LAMPADA", "LAMPIAO", "LANCAMENTO", "LANCAR", "LANCHA", "LANCHE", "LANCHONETE",
+            "LAPIDE", "LARANJA", "LARANJEIRA", "LARGAR", "LARGURA", "LASANHA", "LASTRO", "LATERAL", "LATIDO", "LAVADORA",
+            "LAVANDERIA", "LAVOURA", "LAVRADOR", "LEALDADE", "LECTURA", "LEGENDA", "LEGISLACAO", "LEGISLATIVO", "LEGITIMO", "LEGUME",
+            "LEILAO", "LEITAO", "LEITOA", "LEITOR", "LEITURA", "LEMBRANCA", "LEMBRAR", "LEMBRETE", "LENCOL", "LENDARIO",
+            "LENTIDAO", "LEOPARDO", "LETRAMENTO", "LETRAS", "LEVEZA", "LEVITAR", "LIBELULA", "LIBERAL", "LIBERAR", "LIBERDADE",
+            "LIBERTAR", "LICENCA", "LICENCIAR", "LIDERANCA", "LIDERAR", "LIGACAO", "LIGEIRINHO", "LIGEIRO", "LIMITAR", "LIMITE",
+            "LIMPAR", "LIMPEZA", "LINHAGEM", "LIQUIDAR", "LIQUIDO", "LISBOA", "LISTRA", "LITIGIO", "LIVRARIA", "LIVRETO",
+            "LIXEIRA", "LOBATO", "LOBISOMEM", "LOCALIDADE", "LOCALIZAR", "LOCOMOTIVA", "LOCUTOR", "LOGICA", "LOGICO", "LOJISTA",
+            "LONGEVIDADE", "LOTACAO", "LOTERIA", "LOTERIAS", "LOUCURA", "LOUVOR", "LUBRIFICANTE", "LUCIDEZ", "LUCIDO", "LUMINOSO",
+            "LUSTRE", "LUTADOR", "LUXUOSO", "MACACAO", "MACACO", "MACACUINHO", "MACARRAO", "MACETA", "MACIEIRA", "MADEIRA",
+            "MADEIRAMENTO", "MADRINHA", "MADRUGADA", "MAESTRO", "MAGICO", "MAGISTERIO", "MAGNETICO", "MAGNETO", "MAGNIFICO", "MAGOAR",
+            "MAGREZA", "MAIORAL", "MAIORIA", "MAJESTADE", "MALABARISMO", "MALANDRO", "MALARIA", "MALETA", "MALHADA", "MALHADO",
+            "MALICIA", "MALIGNO", "MALOBA", "MALTRATAR", "MALUCA", "MALUCO", "MAMADEIRA", "MAMIFERO", "MAMUTE", "MANADA",
+            "MANCAR", "MANCHA", "MANCHAR", "MANDADO", "MANDAR", "MANDATO", "MANDIOCA", "MANEIRA", "MANEJO", "MANEQUIM",
+            "MANGUEIRA", "MANHOSO", "MANIFESTACAO", "MANIFESTAR", "MANIFESTO", "MANIPULAR", "MANOBRA", "MANSAO", "MANTEIGA", "MANTER",
+            "MANUAL", "MANUFATURA", "MANUSCRITO", "MAQUETA", "MAQUINA", "MAQUINARIO", "MARACA", "MARACUJA", "MARATONA", "MARAVILHA",
+            "MARAVILHOSO", "MARCADOR", "MARCAR", "MARECHAL", "MARFIM", "MARGARIDA", "MARGEM", "MARGINAL", "MARIDO", "MARINHA",
+            "MARINHEIRO", "MARINHO", "MARIPOSA", "MARISCO", "MARITIMO", "MARKETING", "MARMITA", "MARROM", "MARTELO", "MARTIR",
+            "MASSAGEM", "MASSAGISTA", "MASSIVO", "MASTRO", "MATADOURO", "MATAGAL", "MATEMATICA", "MATEMATICO", "MATERIA", "MATERIAL",
+            "MATERNAL", "MATERNIDADE", "MATRIZ", "MATURIDADE", "MATURO", "MAXIMO", "MECANICA", "MECANICO", "MECANISMO", "MEDALHA",
+            "MEDALHISTA", "MEDIANO", "MEDICAMENTO", "MEDICAO", "MEDICAR", "MEDICINA", "MEDICO", "MEDIDA", "MEDITACAO", "MEDITAR",
+            "MEDROSO", "MEDULA", "MELANCIA", "MELHOR", "MELHORA", "MELHORAR", "MELHORIA", "MELODIA", "MEMBRO", "MEMORIA",
+            "MEMORIAL", "MENCAO", "MENCIONAR", "MENDIGO", "MENINA", "MENINO", "MENSAGEM", "MENSAL", "MENSALIDADE", "MENTAL",
+            "MENTIRA", "MENTIROSO", "MENTOR", "MERCADO", "MERCADORIA", "MERCANTE", "MERCEARIA", "MERCER", "MERGULHADOR", "MERGULHAR",
+            "MERGULHO", "MERITO", "MESADA", "MESCLA", "MESTRADO", "MESTRE", "METADE", "METALURGIA", "METAMORFOSE", "METEORITO",
+            "METEORO", "METODO", "METODOLOGIA", "METRALHA", "METROPOLE", "METROPOLIS", "MEXERICA", "MEXICANO", "MICROBIO", "MICROFONE",
+            "MICROONDAS", "MICROSCOPIO", "MIGRACAO", "MIGRAR", "MILAGRE", "MILAGROSO", "MILENAR", "MILENIO", "MILHAR", "MILICIA",
+            "MILIMETRO", "MILITAR", "MIMADO", "MINEIRO", "MINERACAO", "MINERAL", "MINERIO", "MINHOCA", "MINIATURA", "MINIMO",
+            "MINISTERIO", "MINISTRO", "MINORIA", "MINUTO", "MIRAGEM", "MIRANTE", "MISERIA", "MISERICORDIA", "MISSAO", "MISSIL",
+            "MISTERIO", "MISTERIOSO", "MISTICA", "MISTICO", "MISTURA", "MISTURAR", "MITOLOGIA", "MOBILIA", "MOBILIARIO", "MOBILIDADE",
+            "MOBILIZAR", "MODELAGEM", "MODELO", "MODERADO", "MODERNO", "MODESTO", "MODIFICACAO", "MODIFICAR", "MOEDOR", "MOINHO",
+            "MOLDAR", "MOLDURA", "MOLEZA", "MOMENTO", "MONARCA", "MONARQUIA", "MONASTERO", "MONITOR", "MONITORAR", "MONOCULO",
+            "MONOPOLIO", "MONSTRO", "MONSTRUOSO", "MONTANHA", "MONTANHOSO", "MONTANTE", "MONTAR", "MONUMENTO", "MORADIA", "MORADOR",
+            "MORANGO", "MORCEGO", "MORDER", "MORDIDA", "MORENA", "MORENO", "MORRER", "MORTAL", "MORTALIDADE", "MORTANDADE",
+            "MOSAICO", "MOSQUITO", "MOSTARDA", "MOSTRADOR", "MOSTRAR", "MOTIVACAO", "MOTIVAR", "MOTIVO", "MOTOCICLETA", "MOTORISTA",
+            "MOVIMENTACAO", "MOVIMENTAR", "MOVIMENTO", "MUDANCA", "MULHER", "MULTAR", "MULTIDAO", "MULTIPLICAR", "MULTIPLO", "MUNICAO",
+            "MUNICIPAL", "MUNICIPIO", "MURALHA", "MURCHAR", "MURCHO", "MURMURAR", "MUSCULAR", "MUSCULO", "MUSICA", "MUSICAL",
+            "MUDO", "MUITA", "MUITO", "MULA", "MULTA", "MUNDO", "MURAL", "MURO", "MUSA", "MUSEU", "MUSGO", "NADA", "NADO",
+            "NAO", "NAPO", "NATA", "NATAL", "NATO", "NAVE", "NAVIO", "NEGA", "NEGO", "NEGRO", "NELA", "NELE", "NEMA",
+            "NEMO", "NENA", "NENE", "NETA", "NETO", "NEVE", "NEVOA", "NEXO", "NINHO", "NIVEL", "NOBRE", "NOITE", "NOIVA",
+            "NOIVO", "NOME", "NONA", "NONO", "NORMA", "NORTE", "NOSSA", "NOSSO", "NOTA", "NOTAS", "NOVA", "NOVO",
+            "NUBE", "NUCA", "NUMA", "NUMAS", "NUNCA", "NUTRE", "OASIS", "OBRA", "OBRAS", "OCRE", "ODE", "ODIO",
+            "OESTE", "OLHA", "OLHO", "OLHOS", "OLIVA", "OMBRO", "ONCA", "ONDA", "ONDAS", "ONDE", "ONTEM", "OPERA",
+            "OPCAO", "OPOSTO", "ORAR", "ORDEM", "ORFA", "ORFAO", "ORGAO", "ORGULHO", "ORIGEM", "ORLA", "ORNAR", "OSSO",
+            "OSTRA", "OTIMO", "OURO", "OUSAR", "OUTRA", "OUTRO", "OUVIR", "OVAL", "OVELHA", "OVNI", "OVO", "OVOS",
+            "PACA", "PACO", "PADRE", "PAGAR", "PAGE", "PAGO", "PAI", "PAIS", "PAIXAO", "PALCO", "PALHA", "PALMA",
+            "PALMO", "PAMPA", "PANDA", "PANO", "PAPA", "PAPAI", "PAPEL", "PAR", "PARA", "PARAR", "PARDO", "PARED",
+            "PARES", "PARIR", "PARO", "PARQUE", "PARTE", "PARTO", "PASSA", "PASSO", "PASTA", "PASTO", "PATA", "PATO",
+            "PATRAO", "PATRIA", "PAUSA", "PAUTA", "PAVAO", "PAVE", "PE", "PEAO", "PECA", "PECAS", "PECO", "PEDAL",
+            "PEDE", "PEDIU", "PEDRA", "PEGA", "PEGAR", "PEGO", "PEITO", "PEIXE", "PELE", "PELES", "PELO", "PELOS",
+            "PENA", "PENAS", "PENCA", "PENSAR", "PENTE", "PEPE", "PEPINO", "PERA", "PERDA", "PERDE", "PERDO", "PERNA",
+            "PERSA", "PERTO", "PES", "PESA", "PESAR", "PESCA", "PESO", "PESOS", "PESTE", "PETALA", "PIADA",
+            "PIANO", "PIAO", "PICAR", "PICO", "PILHA", "PILAO", "PILAR", "PIMENTA", "PINA",
+            "PINCA", "PINGA", "PINGO", "PINHA", "PINHO", "PINO", "PINTA", "PINTO", "PIOR", "PIPA", "PIPO", "PIQUE",
+            "PIRES", "PISA", "PISAR", "PISO", "PISTA", "PISTAO", "PLACA", "PLANO", "PLANTA", "PLATA", "PLEBE", "PLENO",
+            "PLUMA", "PO", "POBRE", "POCA", "POCO", "PODAR", "PODE", "PODER", "PODIA", "POEMA", "POETA",
+            "POIRA", "POIS", "POLAR", "POLEN", "POLI", "POLO", "POLPA", "POLVO", "POMAR", "POMBA", "POMBO",
+            "POMO", "POMPA", "PONCA", "PONTE", "PONTO", "POPA", "POR", "PORCA", "PORCO", "POREM", "PORO", "POROS",
+            "PORTA", "PORTO", "POS", "POSE", "POSSE", "POSTA", "POSTE", "POSTO", "POTE", "POTES", "POTRO", "POUCO",
+            "POUPA", "POVO", "PRACA", "PRADO", "PRAGA", "PRAIA", "PRATA", "PRATO", "PRAZO", "PRECE", "PRECO", "PREDA",
+            "PREGA", "PREGO", "PRELO", "PRESA", "PRESO", "PRESSA", "PRESTA", "PRETO", "PREVE", "PREZA", "PREZO",
+            "PRIMA", "PRIMO", "PRISA", "PROA", "PROBO", "PROLE", "PROSA", "PROVA", "PROVE", "PROVO", "PRUMO", "PUDIM",
+            "PUDOR", "PULA", "PULAR", "PULO", "PULGA", "PULSO", "PUMA", "PUNHO", "PUNIR", "PURA",
+            "PURO", "PUXA", "PUXAR", "PUXO", "QUAIS", "QUAL", "QUANDO", "QUANTO", "QUAO", "QUARTO", "QUASE", "QUATRO",
+            "QUEDA", "QUEDAR", "QUEIJO", "QUEM", "QUENTE", "QUERO", "QUESTO", "QUETA", "QUILO", "QUINTA", "QUINTO",
+            "QUINZE", "QUITA", "QUITE", "QUITO", "RACA", "RACAO", "RACHAR", "RADAR", "RADIO", "RAIA", "RAIO", "RAIOS",
+            "RAIVA", "RAIZ", "RAIZES", "RALAR", "RALO", "RAMAL", "RAMO", "RAMOS", "RAMPA", "RANGO", "RAPAZ",
+            "RAPIDO", "RARO", "RASGA", "RASGO", "RASPA", "RASPO", "RASTO", "RATA", "RATO", "RATOS", "RAZAO", "REAIS",
+            "REAL", "REBO", "RECADO", "RECEBE", "RECEM", "RECIFE", "RECIO", "RECLAMA", "RECREIO",
+            "RECUAR", "RECUO", "REDE", "REDES", "REDOR", "REFEM", "REGA", "REGAR", "REGAZO", "REGIO",
+            "REGRA", "REI", "REINA", "REINO", "REIS", "REJA", "RELER", "REMA", "REMAR", "REMO",
+            "REMOS", "RENDA", "RENDE", "RENTE", "REPARA", "REPETE", "RESMA", "RESTO", "RETA", "RETAS",
+            "RETER", "RETO", "RETOS", "RETORNA", "REU", "REUS", "REVER", "REZA", "REZAR",
+            "REZO", "RIA", "RIBA", "RICO", "RICOS", "RIFA", "RIFAR", "RIGOR", "RIM", "RIMA", "RIMAR", "RIMAS",
+            "RIMO", "RINS", "RIO", "RIOS", "RIR", "RIRA", "RISO", "RISOS", "RITMO", "RITO", "RITOS", "RIVAL",
+            "ROA", "ROBA", "ROBO", "ROCA", "ROCAS", "ROCE", "RODA", "RODAS", "RODE", "RODO", "ROER", "ROEU",
+            "ROGAI", "ROGAR", "ROGO", "ROL", "ROLA", "ROLAR", "ROLO", "ROLOS", "ROMA", "ROMBO",
+            "ROMPE", "RONCA", "RONCO", "RONDA", "RONDO", "ROSA", "ROSAS", "ROSCA", "ROSTO", "ROTA", "ROTAS",
+            "ROTO", "ROUBA", "ROUBO", "ROUPA", "ROUPAS", "ROXO", "ROXOS", "RUA", "RUAS", "RUBRO", "RUELA", "RUGA",
+            "RUGAS", "RUGIR", "RUIM", "RUINS", "RUIVA", "RUIVO", "RUMO", "RUMOR", "RURAL", "RUSSO", "RUTA", "SABAO",
+            "SABE", "SABER", "SABIA", "SABIO", "SABOR", "SABRE", "SACA", "SACAR", "SACO", "SACOS", "SACRA", "SACRO",
+            "SADIA", "SADIO", "SAFRA", "SAGA", "SAGAZ", "SAIA", "SAIAS", "SAIDA", "SAIDO", "SAINDO", "SAIR",
+            "SAIU", "SAL", "SALA", "SALAS", "SALDO", "SALEM", "SALGA", "SALGO", "SALMO", "SALTA", "SALTO",
+            "SALVA", "SALVO", "SAMBA", "SAMBO", "SANAR", "SANCA", "SANTO", "SAPATO", "SAPO", "SAPOS", "SAQUE",
+            "SARA", "SARAR", "SARAU", "SARDA", "SARNA", "SAUDE", "SAUNA", "SE", "SEA", "SECA", "SECAS", "SECAR",
+            "SECO", "SECOS", "SEDA", "SEDAS", "SEDE", "SEDES", "SEDO", "SEGA", "SEGAR", "SEGO", "SEGUE", "SEGUI",
+            "SEGURO", "SEIO", "SEIOS", "SEIS", "SEITA", "SEIVA", "SELA", "SELAR", "SELO", "SELOS", "SELVA", "SEMANA",
+            "SEMENTE", "SEMI", "SENAO", "SENDA", "SENDO", "SENHA", "SENHOR", "SENIL", "SENSO",
+            "SENTA", "SENTE", "SENTI", "SENTO", "SEPARA", "SEQUE", "SER", "SERA", "SERAO", "SEREI", "SEREM", "SERES",
+            "SERIA", "SERIE", "SERIO", "SERRA", "SERRO", "SERVO", "SESGO", "SESSAO", "SESTA", "SETA",
+            "SETAS", "SETIMA", "SETIMO", "SETO", "SEU", "SEUS", "SEVA", "SEVERA", "SEXO", "SEXOS", "SEXTA",
+            "SEXTO", "SIGA", "SIGAM", "SIGLA", "SIGLO", "SIGMA", "SIGNO", "SILVA", "SILVO", "SIM", "SIMBOLO", "SIMPLES",
+            "SINAL", "SINTO", "SIRIO", "SIRVA", "SIRVO", "SISMO", "SISO", "SITA", "SITIO",
+            "SITO", "SO", "SOAR", "SOB", "SOBA", "SOBRA", "SOBRE", "SOCA", "SOCAR", "SOCIO", "SOCO", "SOCOS",
+            "SOFA", "SOFAS", "SOFRE", "SOFRIU", "SOGRA", "SOGRO", "SOJA", "SOL", "SOLA", "SOLAS", "SOLDA", "SOLDO",
+            "SOLE", "SOLER", "SOLFA", "SOLO", "SOLOS", "SOLTA", "SOLTO", "SOMA", "SOMAR", "SOMAS", "SOMBRA", "SOME",
+            "SOMEM", "SOMENTE", "SOMOS", "SONDA", "SONE", "SONHA", "SONHO", "SONO", "SONOS", "SOPRA", "SOPRO",
+            "SORRI", "SORRISO", "SORTE", "SORVE", "SOTAO", "SOUBE", "SUBA", "SUBAM", "SUBIA",
+            "SUBIDA", "SUBIO", "SUBIR", "SUBITO", "SUBIU", "SUBO", "SUCA", "SUCO", "SUCOS", "SUDESTE",
+            "SUECA", "SUECO", "SUGAR", "SUGERE", "SUICA", "SUICO", "SUJA", "SUJAS", "SUJAR", "SUJO", "SUJOS",
+            "SUL", "SULA", "SULCO", "SUMA", "SUMAR", "SUMAS", "SUMIA", "SUMIR", "SUMIU", "SUMO", "SUOR",
+            "SUPERA", "SUPRA", "SURDA", "SURDO", "SURFA", "SURFE", "SURGE", "SURGIU", "SURRA", "SURTA", "SURTO",
+            "SUSTA", "SUSTO", "SUTIL", "TABUA", "TACA", "TACAS", "TACO", "TACOS", "TAIS", "TAIPA",
+            "TAL", "TALA", "TALAS", "TALCO", "TALE", "TALHA", "TALHO", "TALIA",
+            "TALO", "TALOS", "TALVEZ", "TAMBA", "TAMBO", "TAMPA", "TAMPAS", "TAMPO", "TANGA", "TANGO", "TANTO", "TAO",
+            "TAPA", "TAPAR", "TAPAS", "TAPE", "TAPIA", "TAPIO", "TAPIR", "TAPO", "TARA", "TARAS", "TARDE",
+            "TARJA", "TARO", "TARRA", "TARTA", "TASCA", "TATO", "TATU", "TATUA", "TATUAGEM", "TATUOU", "TAXA", "TAXAR",
+            "TAXAS", "TAXI", "TAXIS", "TE", "TEA", "TEAR", "TEARES", "TEATRO", "TECA", "TECAS", "TECE", "TECER",
+            "TECIDO", "TECLA", "TECLAS", "TECLE", "TECLO", "TEDIO", "TEIA", "TEIAS", "TEIMA", "TEIMO",
+            "TELA", "TELAS", "TELE", "TELHA", "TELHAS", "TEM", "TEMA", "TEMAS", "TEME", "TEMER", "TEMEU", "TEMIA",
+            "TEMIDO", "TEMOR", "TEMPO", "TEMPOS", "TENAZ", "TENDE", "TENDI", "TENDO", "TENE", "TENHA", "TENHO", "TENIA",
+            "TENIS", "TENOR", "TENRA", "TENRO", "TENSA", "TENSO", "TENTA", "TENTE", "TENTO", "TENUE", "TEOR", "TER",
+            "TERA", "TERAO", "TERCA", "TERCO", "TEREI", "TEREM", "TERES", "TERIA", "TERMA", "TERMO", "TERMOS", "TERNA",
+            "TERNO", "TERRA", "TERRAS", "TESE", "TESES", "TESTA", "TESTE", "TESTES", "TETA", "TETAS",
+            "TETO", "TETOS", "TEU", "TEUS", "TEXTO", "TEXTOS", "TI", "TIA", "TIAS", "TIBIA", "TICA", "TICO", "TIDOS",
+            "TIGELA", "TIGRE", "TIJOLO", "TIL", "TIMAO", "TIME", "TIMES", "TIMIDA", "TIMIDO", "TINA", "TINHA", "TINHO",
+            "TINTA", "TINTAS", "TINTO", "TIO", "TIOS", "TIPO", "TIPOS", "TIRA", "TIRAR", "TIRAS", "TIRE", "TIRO",
+            "TIROS", "TITAN", "TITIO", "TITULO", "TOA", "TOADA", "TOALHA", "TOCA", "TOCAR", "TOCAS", "TOCO", "TOCOS",
+            "TODA", "TODAS", "TODO", "TODOS", "TOGA", "TOGAS", "TOJO", "TOLAS", "TOLDO", "TOLE", "TOLOS",
+            "TOM", "TOMA", "TOMAR", "TOMAS", "TOMBA", "TOMBE", "TOMBO", "TOMO", "TOMOS", "TONA", "TONEL", "TONICA",
+            "TONICO", "TONTA", "TONTO", "TOPA", "TOPAR", "TOPE", "TOPO", "TOPOS", "TOQUE", "TOQUES", "TORAX", "TORCA",
+            "TORCE", "TORCI", "TORCO", "TORNA", "TORNE", "TORNO", "TORO", "TOROS", "TORPE", "TORRA", "TORRE", "TORRES",
+            "TORRO", "TORTA", "TORTAS", "TORTO", "TORTOS", "TOSAR", "TOSCA", "TOSCO", "TOSSE", "TOSSI", "TOSTA", "TOSTE",
+            "TOSTO", "TOTAL", "TOTE", "TOTEM", "TOUCA", "TOUCAS", "TOURO", "TOUROS", "TRACA", "TRACE", "TRACO",
+            "TRACOS", "TRAFE", "TRAGO", "TRAGOS", "TRAIA", "TRAIR",
+            "TRAIU", "TRAJA", "TRAJE", "TRAJES", "TRAJO", "TRAMA", "TRAMAS", "TRAMO", "TRANCA", "TRANS", "TRAPE",
+            "TRAPO", "TRAPOS", "TRAS", "TRATA", "TRATE", "TRATO", "TRATOS", "TRAVA", "TRAVE", "TRAVES", "TRAVO",
+            "TRAZ", "TRAZE", "TRAZER", "TRAZIA", "TRAZIDO", "TRECHO", "TREGUA", "TREINA", "TREINO", "TREM", "TREMA",
+            "TREME", "TREMI", "TREMO", "TRENS", "TRENTA", "TREPA", "TREPE", "TREPO", "TRES", "TRETA", "TREVAS",
+            "TREVO", "TREVOS", "TRIBO", "TRIBOS", "TRICA", "TRIGO", "TRILHA", "TRILHO", "TRINA", "TRINCA", "TRINCO",
+            "TRIO", "TRIOS", "TRIPA", "TRIPAS", "TRIPE", "TRIPLO", "TRISTE", "TROCA", "TROCAS", "TROCE", "TROCO",
+            "TROCOS", "TROFA", "TROFEU", "TROLHA", "TROMBA", "TRONCO", "TRONHO", "TRONO", "TRONOS", "TROPA", "TROPAS",
+            "TROPE", "TROPO", "TROTA", "TROTE", "TROTO", "TROVA", "TROVAS", "TROVO", "TRUCO", "TRUFA", "TRUNFO",
+            "TRUQUE", "TU", "TUA", "TUAS", "TUBO", "TUBOS", "TUDO", "TUFO", "TUFOS", "TUMBA", "TUMOR",
+            "TUMULO", "TUNA", "TUNEL", "TUPA", "TUPI", "TURBA", "TURBO", "TURCO", "TURCOS", "TURFA", "TURMA", "TURMAS",
+            "TURMO", "TURNO", "TURNOS", "TURVA", "TURVO", "TUSCO", "TUTOR", "TUTU", "TUTUS", "TV", "UAI", "UFA",
+            "UIVO", "UIVOS", "ULCERA", "ULTIMA", "ULTIMO", "UM", "UMA", "UMAS", "UMIDADE", "UNAO", "UNHA", "UNHAS",
+            "UNIAO", "UNICA", "UNICAS", "UNICO", "UNICOS", "UNIDA", "UNIDAS", "UNIDO", "UNIDOS", "UNIR", "UNIS",
+            "UNIU", "UNO", "UNTAR", "UNTO", "URBE", "URBES", "URCA", "URDIR", "URGE", "URGEM", "URGIU", "URINA",
+            "URNA", "URNAS", "URSO", "URSOS", "URUBU", "URUCUM", "USADA", "USADAS", "USADO", "USADOS", "USAM", "USAR",
+            "USARA", "USAVA", "USE", "USEM", "USINA", "USINAS", "USO", "USOS", "USOU", "USTA", "USUAL", "USURA",
+            "UTERO", "UTIL", "UTEIS", "UTILIZA", "UVA", "UVAS", "VACA", "VACAS", "VACUO",
+            "VAGA", "VAGAO", "VAGAR", "VAGAS", "VAGO", "VAGOS", "VAGUE", "VAIA", "VAIAS", "VAIDADE", "VAIO",
+            "VAIVEM", "VAL", "VALE", "VALEM", "VALER", "VALES", "VALEU", "VALIA", "VALIDA", "VALIDO", "VALOR", "VALSA",
+            "VALVA", "VAMOS", "VANDA", "VAO", "VAOS", "VAPOR", "VARA", "VARAL", "VARAS", "VARIA", "VARIO", "VARIOS",
+            "VARRA", "VARRE", "VARRI", "VARRO", "VARZEA", "VASCO", "VASO", "VASOS", "VASTA", "VASTO", "VASTOS",
+            "VATA", "VAU", "VAUS", "VAZA", "VAZAR", "VAZAS", "VAZIA", "VAZIAS", "VAZIO", "VAZIOS", "VAZOU", "VE",
+            "VEADO", "VEADOS", "VEDA", "VEDAR", "VEDO", "VEEM", "VEIA", "VEIAS", "VEICULO", "VEIO", "VEIOS", "VEJA",
+            "VEJAM", "VEJO", "VELA", "VELAR", "VELAS", "VELHA", "VELHAS", "VELHO", "VELHOS", "VELOZ", "VEM", "VEMOS",
+            "VENA", "VENAL", "VENCA", "VENCE", "VENCI", "VENCO", "VENDA", "VENDAS", "VENDE", "VENDI", "VENDO",
+            "VENENO", "VENHA", "VENHAM", "VENHO", "VENIA", "VENOSA", "VENTA", "VENTE", "VENTO", "VENTOS", "VENTRE",
+            "VER", "VERA", "VERAO", "VERBA", "VERBAS", "VERBO", "VERBOS", "VERDE", "VERDES", "VEREDA",
+            "VEREI", "VEREM", "VERES", "VERGA", "VERIA", "VERME", "VERMES", "VERMUTE", "VERNA", "VERO", "VERSA",
+            "VERSAO", "VERSO", "VERSOS", "VERTE", "VERTI", "VERTO", "VESGA", "VESGO", "VESPA", "VESPAS", "VESTE",
+            "VESTI", "VESTO", "VETA", "VETAR", "VETO", "VETOS", "VETOR", "VEU", "VEUS", "VEXA", "VEXAR", "VEXO",
+            "VIA", "VIAJA", "VIAJE", "VIAJO", "VIAM", "VIAS", "VIBRA", "VIBRE", "VIBRO", "VICIO", "VICIOS", "VIDA",
+            "VIDAS", "VIDEO", "VIDEOS", "VIDRO", "VIDROS", "VIEIRA", "VIELA", "VIELAS", "VIENA", "VIER",
+            "VIERA", "VIERAM", "VIES", "VIGA", "VIGAR", "VIGAS", "VIGIA", "VIGIE", "VIGIO", "VIGOR", "VIL", "VILE",
+            "VILES", "VILHA", "VILIA", "VILLA", "VILMA", "VIM", "VIMOS", "VINCO", "VINDA", "VINDE", "VINDO",
+            "VINGA", "VINGO", "VINHA", "VINHAS", "VINHO", "VINHOS", "VINTE", "VIOLA", "VIOLAO", "VIOLE", "VIOLINO",
+            "VIR", "VIRA", "VIRAO", "VIRAR", "VIRAS", "VIREI", "VIREM", "VIRES", "VIRGEM", "VIRIA", "VIRIL",
+            "VIRIU", "VIRO", "VIROU", "VIRTUDE", "VIRUS", "VIS", "VISA", "VISAR", "VISAS", "VISAO",
+            "VISCO", "VISGO", "VISITA", "VISO", "VISOR", "VISTA", "VISTAS", "VISTO", "VISTOS", "VITA", "VITAL",
+            "VITIMA", "VITREA", "VITRIO", "VIUVA", "VIUVO", "VIVA", "VIVAM", "VIVAR", "VIVAS", "VIVAZ", "VIVE",
+            "VIVEM", "VIVER", "VIVEU", "VIVIA", "VIVIDA", "VIVIDO", "VIVO", "VIVOS", "VIZINHA", "VIZINHO", "VOA",
+            "VOADO", "VOAM", "VOAR", "VOARA", "VOAVA", "VOCAL", "VOCE", "VOCES", "VODA", "VOGA", "VOGAL",
+            "VOGAR", "VOGAS", "VOGUE", "VOLEI", "VOLTA", "VOLTAS", "VOLTE", "VOLTO", "VOLTS", "VOLUME", "VOMITA",
+            "VOMITO", "VONTADE", "VOO", "VOOS", "VOOU", "VORAZ", "VOSA", "VOSCO", "VOSSA", "VOSSO", "VOTA", "VOTAR",
+            "VOTAS", "VOTO", "VOTOS", "VOTOU", "VOZ", "VOZES", "VULCAO", "VULGAR", "VULGO", "VULTO", "VULTOS",
+            "XADREZ", "XALE", "XALES", "XARA", "XAROPE", "XAXIM", "XENON", "XERIFE", "XEXEU", "XICARA", "XINGA",
+            "XINGO", "XODO", "XOGUM", "ZAGA", "ZAGAS", "ZAGUE", "ZAI", "ZANGA", "ZANGO", "ZANZA", "ZANZE", "ZANZO",
+            "ZARPA", "ZARPO", "ZEBRA", "ZEBRAS", "ZELA", "ZELAR", "ZELO", "ZELOS", "ZENIT", "ZERA", "ZERAR", "ZERO",
+            "ZEROS", "ZEROU", "ZINCO", "ZINIA", "ZOA", "ZOAR", "ZOMBA", "ZOMBO", "ZONA", "ZONAS", "ZONZA", "ZONZO",
+            "ZOOM", "ZORRA", "ZUMBI", "ZUMBIDO", "ZUNIA", "ZUNIR", "ZUNIU", "ZURRA", "ZURRO"
+        ]);
+
+        let smallAnimIndex = 0;
+        let largeAnimIndex = 0;
+
+        let gameMode = 'cards';
+        let selectedPlayerCount = 2;
+        let players = [];
+        let currentPlayerIdx = 0;
+        let activeCardIndex = null;
+        let deck = [];
+        let gridState = Array(GRID_SIZE * GRID_SIZE).fill(null);
+        let consecutivePasses = 0;
+        let gameEnded = false;
+        let soundEnabled = true;
+
+        let manualPickActive = false;
+        let manualPickedIndices = [];
+
+        let dragRows = 7;
+        let dragCols = 7;
+        let dragGridData = [];
+        let dragStartPos = { r: 0, c: 0 };
+        let dragEndPos = { r: 0, c: 2 };
+        let dragClickStep = 0;
+        let isDragging = false;
+        let activePointerId = null;
+        let dragOriginPos = null;
+        let dragMoved = false;
+
+        let hangmanWord = '';
+        let hangmanGuessed = new Set();
+        let hangmanWrongLetters = new Set();
+        let hangmanErrors = 0;
+        let hangmanHits = 0;
+        let hangmanRoundOver = false;
+
+        let boardEl, handEl, scoreboardEl, deckInfoEl, statusMsgEl, historyListEl;
+        let manualPickBannerEl, manualPickedWordEl;
+        let dragBoardEl, dragStartSelect, dragEndSelect, dragDirSelect, dragWordInput;
+        let dragExtractedPreview, dragPathSummary, dragSelectionHint;
+        let hangmanWordEl, hangmanKeyboardEl, hangmanHitsEl, hangmanErrorsEl;
+        let audioCtx = null;
+        let audioUnlocked = false;
+
+        let deferredInstallPrompt = null;
+
+        function registrarServiceWorker() {
+            if (!('serviceWorker' in navigator)) return;
+            if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js').catch((err) => {
+                    console.warn('SW não registrado:', err);
+                });
+            });
+        }
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            const btn = document.getElementById('install-btn');
+            if (btn) btn.style.display = 'inline-block';
+        });
+
+        window.addEventListener('appinstalled', () => {
+            deferredInstallPrompt = null;
+            const btn = document.getElementById('install-btn');
+            if (btn) btn.style.display = 'none';
+            setStatus('App instalado! Você já pode abrir pelo ícone na tela inicial.');
+        });
+
+        function instalarApp() {
+            if (!deferredInstallPrompt) {
+                alert('Para instalar no iPhone/iPad: toque em Compartilhar (□↑) → "Adicionar à Tela de Início".');
+                return;
+            }
+            deferredInstallPrompt.prompt();
+            deferredInstallPrompt.userChoice.then((choice) => {
+                if (choice.outcome === 'accepted') setStatus('Instalação aceita!');
+                deferredInstallPrompt = null;
+                const btn = document.getElementById('install-btn');
+                if (btn) btn.style.display = 'none';
+            });
+        }
+
+        registrarServiceWorker();
+
+        function unlockIOSAudio() {
+            if (audioUnlocked) return;
+            const ctx = getAudioContext();
+            if (!ctx) return;
+            try {
+                if (navigator.audioSession && 'type' in navigator.audioSession) {
+                    navigator.audioSession.type = 'playback';
+                }
+            } catch (_) {}
+            try {
+                const buf = ctx.createBuffer(1, 1, ctx.sampleRate || 44100);
+                const src = ctx.createBufferSource();
+                src.buffer = buf;
+                src.connect(ctx.destination);
+                src.start(0);
+            } catch (_) {}
+            try { ctx.resume(); } catch (_) {}
+            audioUnlocked = true;
+        }
+
+        function getAudioContext() {
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (AudioContextClass) {
+                    try { audioCtx = new AudioContextClass(); } catch (_) { audioCtx = null; }
+                }
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                try { audioCtx.resume(); } catch (_) {}
+            }
+            return audioCtx;
+        }
+
+        function alternarSom() {
+            unlockIOSAudio();
+            soundEnabled = !soundEnabled;
+            const btn = document.getElementById('sound-toggle-btn');
+            if (soundEnabled) {
+                btn.textContent = '🔊 Som: Ligado';
+                btn.classList.remove('muted');
+                tocarSomSelecao();
+            } else {
+                btn.textContent = '🔇 Som: Mudo';
+                btn.classList.add('muted');
+            }
+        }
+
+        function tocarNota(freq, tipo, duracao, atraso = 0, volume = 0.16) {
+            if (!soundEnabled) return;
+            const ctx = getAudioContext();
+            if (!ctx) return;
+            try {
+                const agora = ctx.currentTime + atraso;
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = tipo;
+                osc.frequency.setValueAtTime(freq, agora);
+                gain.gain.setValueAtTime(0.001, agora);
+                gain.gain.exponentialRampToValueAtTime(volume, agora + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.001, agora + duracao);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(agora);
+                osc.stop(agora + duracao + 0.02);
+            } catch (_) {}
+        }
+
+        function tocarSomSelecao() { tocarNota(520, 'sine', 0.1, 0, 0.12); }
+        function tocarSomInserirLetra(qtd, isVogal) {
+            const escala = [523.25, 587.33, 659.25, 698.46, 783.99, 880.00, 987.77, 1046.50];
+            const f = escala[(qtd - 1) % escala.length];
+            tocarNota(f, isVogal ? 'triangle' : 'sine', 0.18, 0, 0.2);
+            tocarNota(f * 1.5, 'sine', 0.12, 0.05, 0.08);
+        }
+        function tocarSomDevolver() {
+            tocarNota(440, 'sine', 0.1, 0, 0.14);
+            tocarNota(330, 'sine', 0.14, 0.07, 0.14);
+        }
+        function tocarSomPalavraCurta() {
+            tocarNota(523.25, 'triangle', 0.16, 0.00, 0.2);
+            tocarNota(659.25, 'triangle', 0.16, 0.10, 0.2);
+            tocarNota(783.99, 'triangle', 0.28, 0.20, 0.22);
+        }
+        function tocarFanfarraPalavraGrande() {
+            const notas = [
+                { f: 523.25, d: 0.14, t: 0.00 },
+                { f: 659.25, d: 0.14, t: 0.11 },
+                { f: 783.99, d: 0.14, t: 0.22 },
+                { f: 1046.50, d: 0.35, t: 0.34 },
+                { f: 880.00, d: 0.15, t: 0.52 },
+                { f: 1046.50, d: 0.45, t: 0.66 }
+            ];
+            notas.forEach(n => tocarNota(n.f, 'triangle', n.d, n.t, 0.24));
+        }
+        function tocarSomBoasVindas() {
+            tocarNota(587.33, 'sine', 0.14, 0.00, 0.16);
+            tocarNota(783.99, 'sine', 0.14, 0.12, 0.16);
+            tocarNota(987.77, 'sine', 0.25, 0.24, 0.18);
+        }
+        function tocarSomAcerto() {
+            tocarNota(659.25, 'triangle', 0.12, 0, 0.2);
+            tocarNota(880.00, 'triangle', 0.16, 0.08, 0.2);
+        }
+        function tocarSomErro() {
+            tocarNota(220, 'sawtooth', 0.2, 0, 0.18);
+            tocarNota(174.61, 'sawtooth', 0.25, 0.12, 0.18);
+        }
+        function tocarSomVitoriaForca() { tocarFanfarraPalavraGrande(); }
+        function tocarSomDerrotaForca() {
+            tocarNota(392, 'sawtooth', 0.2, 0.0, 0.18);
+            tocarNota(349.23, 'sawtooth', 0.2, 0.18, 0.18);
+            tocarNota(311.13, 'sawtooth', 0.2, 0.36, 0.18);
+            tocarNota(261.63, 'sawtooth', 0.4, 0.54, 0.2);
+        }
+
+        function irParaConfiguracao() {
+            unlockIOSAudio();
+            tocarSomBoasVindas();
+            document.getElementById('welcome-modal').classList.add('hidden');
+            document.getElementById('setup-modal').classList.remove('hidden');
+            sincronizarBotoesModal();
+            renderizarCamposNomes();
+        }
+
+        function selecionarModoJogo(modo) {
+            unlockIOSAudio();
+            tocarSomSelecao();
+            if (modo === 'drag') gameMode = 'drag';
+            else if (modo === 'hangman') gameMode = 'hangman';
+            else gameMode = 'cards';
+            sincronizarBotoesModal();
+        }
+
+        function sincronizarBotoesModal() {
+            document.getElementById('mode-btn-cards').classList.toggle('active', gameMode === 'cards');
+            document.getElementById('mode-btn-drag').classList.toggle('active', gameMode === 'drag');
+            document.getElementById('mode-btn-hangman').classList.toggle('active', gameMode === 'hangman');
+        }
+
+        function selecionarQtdJogadores(qtd) {
+            unlockIOSAudio();
+            tocarSomSelecao();
+            selectedPlayerCount = Math.min(4, Math.max(2, qtd));
+            document.querySelectorAll('.count-btn').forEach((b, i) => {
+                b.classList.toggle('active', (i + 2) === selectedPlayerCount);
+            });
+            renderizarCamposNomes();
+        }
+
+        function renderizarCamposNomes() {
+            const container = document.getElementById('player-inputs');
+            const nomesAnteriores = [];
+            container.querySelectorAll('input').forEach(inp => nomesAnteriores.push(inp.value));
+            const sugestoes = ['Hadassa', 'Luis', 'Jogador 3', 'Jogador 4'];
+            container.innerHTML = '';
+            for (let i = 0; i < selectedPlayerCount; i++) {
+                const row = document.createElement('div');
+                row.className = 'player-input-row';
+                const label = document.createElement('label');
+                label.textContent = `Nome do Jogador ${i + 1}:`;
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.maxLength = 18;
+                input.placeholder = `Digite o nome do Jogador ${i + 1}`;
+                input.value = nomesAnteriores[i] !== undefined ? nomesAnteriores[i] : sugestoes[i];
+                row.appendChild(label);
+                row.appendChild(input);
+                container.appendChild(row);
+            }
+        }
+
+        function abrirConfiguracao() {
+            unlockIOSAudio();
+            tocarSomSelecao();
+            limparSelecaoManual(false);
+            document.getElementById('gameover-modal').classList.add('hidden');
+            document.getElementById('setup-modal').classList.remove('hidden');
+            sincronizarBotoesModal();
+            renderizarCamposNomes();
+        }
+
+        function aplicarVisibilidadeModo() {
+            const badgeEl = document.getElementById('active-mode-badge');
+            const instEl  = document.getElementById('mode-instructions');
+            const cardsBox = document.getElementById('cards-mode-container');
+            const dragBox  = document.getElementById('drag-mode-container');
+            const hmBox    = document.getElementById('hangman-mode-container');
+
+            if (gameMode === 'drag') {
+                badgeEl.textContent = '👆 Modo: Arrastar em Quadro Preenchido';
+                instEl.innerHTML = 'Arraste com o mouse ou toque do <strong>Início ao Fim</strong> (ou use cliques/seletores/direção) sobre as letras do quadro preenchido e confirme a palavra.';
+                cardsBox.classList.add('hidden');
+                dragBox.classList.remove('hidden');
+                hmBox.classList.add('hidden');
+
+                const needGenerate = !dragGridData || dragGridData.length === 0 ||
+                    dragGridData.length !== dragRows ||
+                    (dragGridData[0] && dragGridData[0].length !== dragCols);
+
+                if (needGenerate) {
+                    const rVal = Math.max(3, Math.min(12, parseInt(document.getElementById('dragRowsInput').value, 10) || 7));
+                    const cVal = Math.max(3, Math.min(12, parseInt(document.getElementById('dragColsInput').value, 10) || 7));
+                    gerarGradeArraste(rVal, cVal, true);
+                } else {
+                    renderizarGradeArraste([]);
+                    avaliarCaminhoArraste(true);
+                }
+            } else if (gameMode === 'hangman') {
+                badgeEl.textContent = '🪢 Modo: Forca';
+                instEl.innerHTML = 'Clique nas letras para adivinhar a palavra secreta. Você tem até <strong>6 erros</strong> antes de completar o boneco. Acertos valem +1 ponto por letra revelada; quem revelar a última letra ganha <strong>+10 pontos bônus</strong>.';
+                cardsBox.classList.add('hidden');
+                dragBox.classList.add('hidden');
+                hmBox.classList.remove('hidden');
+            } else {
+                badgeEl.textContent = '🃏 Modo: Cartas Sorteadas';
+                instEl.innerHTML = 'Selecione uma carta da sua mão e clique no tabuleiro para formar palavras (horizontal ou vertical). O jogo prioriza as <strong>novas cartas</strong>; se não formarem sentido isolado, clique nas cartas do tabuleiro para confirmar a palavra.';
+                cardsBox.classList.remove('hidden');
+                dragBox.classList.add('hidden');
+                hmBox.classList.add('hidden');
+            }
+        }
+
+        function iniciarPartidaConfigurada() {
+            unlockIOSAudio();
+            tocarSomPalavraCurta();
+            const inputs = document.querySelectorAll('#player-inputs input');
+            players = [];
+            inputs.forEach((inp, idx) => {
+                const nomeLimpo = inp.value.trim() || `Jogador ${idx + 1}`;
+                players.push({ name: nomeLimpo, score: 0, hand: [] });
+            });
+
+            document.getElementById('setup-modal').classList.add('hidden');
+            document.getElementById('gameover-modal').classList.add('hidden');
+
+            activeCardIndex = null;
+            currentPlayerIdx = 0;
+            consecutivePasses = 0;
+            gameEnded = false;
+            manualPickActive = false;
+            manualPickedIndices = [];
+            gridState = Array(GRID_SIZE * GRID_SIZE).fill(null);
+            if (historyListEl) historyListEl.innerHTML = '';
+
+            aplicarVisibilidadeModo();
+
+            if (gameMode === 'drag') {
+                const rVal = Math.max(3, Math.min(12, parseInt(document.getElementById('dragRowsInput').value, 10) || 7));
+                const cVal = Math.max(3, Math.min(12, parseInt(document.getElementById('dragColsInput').value, 10) || 7));
+                dragStartPos = { r: 0, c: 0 };
+                dragEndPos = { r: 0, c: Math.min(2, cVal - 1) };
+                dragClickStep = 0;
+                gerarGradeArraste(rVal, cVal, true);
+
+                requestAnimationFrame(() => {
+                    if (!dragBoardEl || dragBoardEl.children.length === 0) {
+                        renderizarGradeArraste([]);
+                    }
+                    avaliarCaminhoArraste(true);
+                });
+
+                setStatus(`Modo Arrastar ativo! ${players[0].name} começa jogando.`);
+                atualizarPlacarEStatus();
+            } else if (gameMode === 'hangman') {
+                iniciarRodadaForca();
+                setStatus(`Modo Forca ativo! ${players[0].name} começa jogando.`);
+                atualizarPlacarEStatus();
+            } else {
+                criarBaralho();
+                players.forEach((_, idx) => completarMaoJogador(idx));
+                setStatus(`Modo Cartas Sorteadas ativo! ${players[0].name} começa jogando.`);
+                atualizarInterface();
+            }
+        }
+
+        function sortearPalavraForca() {
+            const todas = [
+                ...Array.from(PALAVRAS_COMUNS_CURTAS),
+                ...Array.from(DICIONARIO_6_MAIS)
+            ].filter(p => p.length >= 3 && p.length <= 10);
+            return todas[Math.floor(Math.random() * todas.length)];
+        }
+
+        function iniciarRodadaForca() {
+            hangmanWord = sortearPalavraForca();
+            hangmanGuessed = new Set();
+            hangmanWrongLetters = new Set();
+            hangmanErrors = 0;
+            hangmanHits = 0;
+            hangmanRoundOver = false;
+
+            ['hm-part-head','hm-part-body','hm-part-arm-l','hm-part-arm-r','hm-part-leg-l','hm-part-leg-r']
+                .forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) el.classList.remove('visible');
+                });
+
+            renderizarForca();
+            renderizarTecladoForca();
+            setStatus(`Nova palavra sorteada com ${hangmanWord.length} letras. Boa sorte, ${players[currentPlayerIdx].name}!`);
+        }
+
+        function revelarParteBoneco(erroNumero) {
+            const partes = ['hm-part-head','hm-part-body','hm-part-arm-l','hm-part-arm-r','hm-part-leg-l','hm-part-leg-r'];
+            const el = document.getElementById(partes[erroNumero - 1]);
+            if (el) el.classList.add('visible');
+        }
+
+        function renderizarForca() {
+            if (!hangmanWordEl) return;
+            hangmanWordEl.innerHTML = '';
+            for (let i = 0; i < hangmanWord.length; i++) {
+                const letra = hangmanWord[i];
+                const div = document.createElement('div');
+                div.className = 'hangman-letter';
+                if (hangmanGuessed.has(letra)) {
+                    div.textContent = letra;
+                    div.classList.add('revealed');
+                } else if (hangmanRoundOver) {
+                    div.textContent = letra;
+                    div.classList.add('revealed-late');
+                } else {
+                    div.textContent = '';
+                }
+                hangmanWordEl.appendChild(div);
+            }
+            if (hangmanHitsEl) hangmanHitsEl.textContent = String(hangmanHits);
+            if (hangmanErrorsEl) hangmanErrorsEl.textContent = String(hangmanErrors);
+        }
+
+        function renderizarTecladoForca() {
+            if (!hangmanKeyboardEl) return;
+            hangmanKeyboardEl.innerHTML = '';
+            HANGMAN_ALPHABET.forEach(letra => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'hangman-key';
+                btn.textContent = letra;
+                btn.dataset.letter = letra;
+                if (hangmanGuessed.has(letra)) { btn.disabled = true; btn.classList.add('hit'); }
+                else if (hangmanWrongLetters.has(letra)) { btn.disabled = true; btn.classList.add('miss'); }
+                else if (hangmanRoundOver) { btn.disabled = true; }
+                btn.addEventListener('click', () => chutarLetraForca(letra));
+                hangmanKeyboardEl.appendChild(btn);
+            });
+        }
+
+        function chutarLetraForca(letra) {
+            if (gameEnded || gameMode !== 'hangman' || hangmanRoundOver) return;
+            if (hangmanGuessed.has(letra) || hangmanWrongLetters.has(letra)) return;
+
+            if (hangmanWord.includes(letra)) {
+                hangmanGuessed.add(letra);
+                const ocorrencias = hangmanWord.split('').filter(l => l === letra).length;
+                hangmanHits += ocorrencias;
+                players[currentPlayerIdx].score += ocorrencias;
+                tocarSomAcerto();
+                renderizarForca();
+                renderizarTecladoForca();
+                atualizarPlacarEStatus();
+
+                const todasReveladas = hangmanWord.split('').every(l => hangmanGuessed.has(l));
+                if (todasReveladas) {
+                    players[currentPlayerIdx].score += 10;
+                    atualizarPlacarEStatus();
+                    hangmanRoundOver = true;
+                    renderizarForca();
+                    renderizarTecladoForca();
+                    tocarSomVitoriaForca();
+
+                    const li = document.createElement('li');
+                    li.textContent = `${players[currentPlayerIdx].name}: "${hangmanWord}" (Forca — +${hangmanHits} + 10 bônus)`;
+                    historyListEl.prepend(li);
+                    dispararAnimacaoPalavraGrande(hangmanWord, hangmanHits + 10, []);
+                    setStatus(`🎉 ${players[currentPlayerIdx].name} descobriu "${hangmanWord}"! +10 pontos bônus.`);
+                } else {
+                    setStatus(`✔ ${letra} está na palavra! +${ocorrencias} ponto(s). ${players[currentPlayerIdx].name} continua.`);
+                }
+            } else {
+                hangmanWrongLetters.add(letra);
+                hangmanErrors++;
+                revelarParteBoneco(hangmanErrors);
+                tocarSomErro();
+                renderizarTecladoForca();
+                renderizarForca();
+
+                if (hangmanErrors >= HANGMAN_MAX_ERRORS) {
+                    hangmanRoundOver = true;
+                    renderizarForca();
+                    renderizarTecladoForca();
+                    tocarSomDerrotaForca();
+                    dispararAnimacaoPalavraCurta('FORCA!', 0, []);
+                    setStatus(`💀 Ah, não! ${players[currentPlayerIdx].name} completou o boneco. A palavra era "${hangmanWord}". Clique em "🔤 Nova Palavra" para continuar.`, true);
+
+                    const li = document.createElement('li');
+                    li.textContent = `💀 Forca completa! Palavra era "${hangmanWord}" (ninguém pontuou).`;
+                    historyListEl.prepend(li);
+                } else {
+                    const jogadorAnterior = players[currentPlayerIdx].name;
+                    currentPlayerIdx = (currentPlayerIdx + 1) % players.length;
+                    atualizarPlacarEStatus();
+                    setStatus(`✖ ${letra} não está na palavra. ${jogadorAnterior} errou. Agora é a vez de ${players[currentPlayerIdx].name}.`);
+                }
+            }
+        }
+
+        function criarBaralho() {
+            const distribuicao = {
+                'A': 14, 'E': 14, 'O': 14, 'I': 10, 'U': 10,
+                'R': 4, 'S': 4, 'T': 4, 'N': 4, 'L': 4, 'M': 4, 'C': 4, 'D': 4, 'P': 4,
+                'B': 2, 'F': 2, 'G': 2, 'H': 2, 'J': 2, 'V': 2, 'X': 2, 'Z': 2, 'Q': 1
+            };
+            deck = [];
+            for (const [letra, qtd] of Object.entries(distribuicao)) {
+                for (let i = 0; i < qtd; i++) deck.push(letra);
+            }
+            for (let i = deck.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [deck[i], deck[j]] = [deck[j], deck[i]];
+            }
+        }
+
+        function completarMaoJogador(idx) {
+            const mao = players[idx].hand;
+            while (mao.length < HAND_SIZE && deck.length > 0) mao.push(deck.pop());
+        }
+
+        function setStatus(msg, isError = false) {
+            if (!statusMsgEl) return;
+            statusMsgEl.textContent = msg;
+            statusMsgEl.style.color = isError ? '#c0392b' : '#1a5276';
+        }
+
+        function atualizarPlacarEStatus() {
+            if (players.length === 0) return;
+            const jogadorAtual = players[currentPlayerIdx];
+            document.getElementById('current-player-name').textContent = jogadorAtual.name;
+            document.getElementById('hand-owner-name').textContent = jogadorAtual.name;
+
+            scoreboardEl.innerHTML = '';
+            players.forEach((p, idx) => {
+                const box = document.createElement('div');
+                box.className = 'player-box' + (idx === currentPlayerIdx ? ' active-turn' : '');
+                box.innerHTML = `
+                    <div class="player-badge">Jogando agora</div>
+                    <strong>${p.name}</strong>
+                    <div class="score-value">${p.score} pts</div>
+                `;
+                scoreboardEl.appendChild(box);
+            });
+        }
+
+        function atualizarBannerManual() {
+            if (!manualPickBannerEl) return;
+            if (!manualPickActive) { manualPickBannerEl.classList.add('hidden'); return; }
+            manualPickBannerEl.classList.remove('hidden');
+            const palavraAtual = manualPickedIndices.map(idx => gridState[idx]?.letter || '').join('');
+            manualPickedWordEl.textContent = palavraAtual || '— (clique nas letras da palavra)';
+        }
+
+        function limparSelecaoManual(reRender = true) {
+            manualPickActive = false;
+            manualPickedIndices = [];
+            atualizarBannerManual();
+            if (reRender) atualizarInterface();
+        }
+
+        function atualizarInterface() {
+            if (players.length === 0) return;
+            atualizarPlacarEStatus();
+            atualizarBannerManual();
+            const jogadorAtual = players[currentPlayerIdx];
+
+            boardEl.classList.toggle('picking-mode', manualPickActive);
+            boardEl.innerHTML = '';
+
+            for (let i = 0; i < gridState.length; i++) {
+                const celula = document.createElement('div');
+                celula.className = 'cell';
+                const item = gridState[i];
+                if (item) {
+                    celula.textContent = item.letter;
+                    celula.classList.add('has-letter');
+                    celula.classList.add(item.locked ? 'locked' : 'draft');
+                }
+                const ordemManual = manualPickedIndices.indexOf(i);
+                if (ordemManual !== -1) {
+                    celula.classList.add('manual-selected');
+                    const badge = document.createElement('span');
+                    badge.className = 'order-badge';
+                    badge.textContent = String(ordemManual + 1);
+                    celula.appendChild(badge);
+                }
+                celula.addEventListener('click', () => clicarCelula(i));
+                boardEl.appendChild(celula);
+            }
+
+            handEl.innerHTML = '';
+            jogadorAtual.hand.forEach((letra, idx) => {
+                const carta = document.createElement('div');
+                carta.className = 'card';
+                if (VOWELS.includes(letra)) carta.classList.add('vowel');
+                if (activeCardIndex === idx) carta.classList.add('selected');
+                carta.textContent = letra;
+                carta.addEventListener('click', () => selecionarCarta(idx));
+                handEl.appendChild(carta);
+            });
+
+            const vogaisRestantes = deck.filter(l => VOWELS.includes(l)).length;
+            const consoantesRestantes = deck.length - vogaisRestantes;
+            const espacosLivres = gridState.filter(c => c === null).length;
+            deckInfoEl.textContent = `Monte: ${deck.length} cartas (${vogaisRestantes} vogais, ${consoantesRestantes} consoantes) | Espaços livres no tabuleiro: ${espacosLivres}`;
+        }
+
+        function selecionarCarta(idx) {
+            if (gameEnded) return;
+            if (manualPickActive) limparSelecaoManual(false);
+            unlockIOSAudio();
+            tocarSomSelecao();
+            activeCardIndex = (activeCardIndex === idx) ? null : idx;
+            atualizarInterface();
+        }
+
+        function clicarCelula(index) {
+            if (gameEnded) return;
+            unlockIOSAudio();
+            const celulaAtual = gridState[index];
+            const maoAtual = players[currentPlayerIdx].hand;
+
+            if (manualPickActive) {
+                if (!celulaAtual) {
+                    setStatus('Clique apenas em células que contêm letras para montar a palavra.', true);
+                    return;
+                }
+                const posExistente = manualPickedIndices.indexOf(index);
+                if (posExistente !== -1) {
+                    manualPickedIndices.splice(posExistente, 1);
+                    tocarSomDevolver();
+                } else {
+                    manualPickedIndices.push(index);
+                    tocarSomInserirLetra(manualPickedIndices.length, VOWELS.includes(celulaAtual.letter));
+                }
+                atualizarInterface();
+                return;
+            }
+
+            if (activeCardIndex !== null && celulaAtual === null) {
+                const letraEscolhida = maoAtual.splice(activeCardIndex, 1)[0];
+                gridState[index] = { letter: letraEscolhida, locked: false };
+                activeCardIndex = null;
+                const qtdNaRodada = gridState.filter(c => c && !c.locked).length;
+                tocarSomInserirLetra(qtdNaRodada, VOWELS.includes(letraEscolhida));
+                setStatus('');
+                atualizarInterface();
+                return;
+            }
+
+            if (celulaAtual !== null && !celulaAtual.locked) {
+                tocarSomDevolver();
+                maoAtual.push(celulaAtual.letter);
+                gridState[index] = null;
+                activeCardIndex = null;
+                setStatus('Carta devolvida para a sua mão.');
+                atualizarInterface();
+                return;
+            }
+
+            if (celulaAtual !== null && celulaAtual.locked) {
+                setStatus('Essa letra já está fixada no tabuleiro. Você pode usá-la na confirmação manual se necessário.', true);
+            }
+        }
+
+        function devolverCartasRodada() {
+            if (gameEnded || players.length === 0 || gameMode !== 'cards') return;
+            limparSelecaoManual(false);
+            const maoAtual = players[currentPlayerIdx].hand;
+            let devolvidas = 0;
+            for (let i = 0; i < gridState.length; i++) {
+                if (gridState[i] && !gridState[i].locked) {
+                    maoAtual.push(gridState[i].letter);
+                    gridState[i] = null;
+                    devolvidas++;
+                }
+            }
+            activeCardIndex = null;
+            if (devolvidas > 0) {
+                tocarSomDevolver();
+                setStatus('Cartas da rodada recolhidas de volta para sua mão.');
+            }
+            atualizarInterface();
+        }
+
+        function palavraTemSentidoConhecido(palavra) {
+            const limpa = normalizarPalavra(palavra);
+            if (limpa.length < 2) return false;
+            return PALAVRAS_COMUNS_CURTAS.has(limpa) || DICIONARIO_6_MAIS.has(limpa);
+        }
+
+        function extrairApenasNovasCartasEmLinha(draftIndices) {
+            if (draftIndices.length === 0) return { error: 'Coloque pelo menos uma carta no tabuleiro antes de confirmar!' };
+            const rows = [...new Set(draftIndices.map(i => Math.floor(i / GRID_SIZE)))];
+            const cols = [...new Set(draftIndices.map(i => i % GRID_SIZE))];
+            if (rows.length > 1 && cols.length > 1) return { error: 'Posicione as novas cartas em uma única linha ou coluna.' };
+            const ordenadas = [...draftIndices].sort((a, b) => a - b);
+            if (rows.length === 1 && ordenadas.length > 1) {
+                for (let i = 1; i < ordenadas.length; i++) {
+                    if (ordenadas[i] - ordenadas[i - 1] !== 1) {
+                        return { needsManualPick: true, reason: 'As novas cartas não estão em sequência contínua sozinhas.' };
+                    }
+                }
+            } else if (cols.length === 1 && ordenadas.length > 1) {
+                for (let i = 1; i < ordenadas.length; i++) {
+                    if (ordenadas[i] - ordenadas[i - 1] !== GRID_SIZE) {
+                        return { needsManualPick: true, reason: 'As novas cartas não estão em sequência contínua sozinhas.' };
+                    }
+                }
+            }
+            const texto = ordenadas.map(idx => gridState[idx].letter).join('');
+            if (texto.length < 2) {
+                return { needsManualPick: true, reason: 'Apenas 1 nova carta foi colocada; clique nas cartas do tabuleiro para formar a palavra.' };
+            }
+            const limpa = normalizarPalavra(texto);
+            if (limpa.length >= 6 && !palavraExisteSeisOuMais(texto)) {
+                return { needsManualPick: true, reason: `A sequência "${texto}" (6+ letras) não consta no dicionário padrão.` };
+            }
+            if (!palavraTemSentidoConhecido(texto)) {
+                return { needsManualPick: true, reason: `A combinação "${texto}" apenas com as novas cartas não formou uma palavra conhecida.` };
+            }
+            return { palavras: [{ texto, indices: ordenadas, apenasNovas: true }] };
+        }
+
+        function ativarModoConfirmacaoManual(motivo) {
+            manualPickActive = true;
+            const novas = [];
+            for (let i = 0; i < gridState.length; i++) {
+                if (gridState[i] && !gridState[i].locked) novas.push(i);
+            }
+            manualPickedIndices = novas;
+            tocarSomSelecao();
+            atualizarInterface();
+            setStatus(`${motivo} Clique nas cartas do tabuleiro na ordem desejada e confirme.`, true);
+        }
+
+        function confirmarSelecaoManual() {
+            if (gameEnded || !manualPickActive) return;
+            const temNovaCarta = manualPickedIndices.some(idx => gridState[idx] && !gridState[idx].locked);
+            if (!temNovaCarta) {
+                tocarSomDevolver();
+                setStatus('Inclua pelo menos uma nova carta colocada nesta rodada na sua seleção!', true);
+                return;
+            }
+            if (manualPickedIndices.length < 2) {
+                tocarSomDevolver();
+                setStatus('Selecione pelo menos 2 letras no tabuleiro para formar uma palavra!', true);
+                return;
+            }
+            const palavraManual = manualPickedIndices.map(idx => gridState[idx].letter).join('');
+            const limpa = normalizarPalavra(palavraManual);
+            if (limpa.length >= 6 && !palavraExisteSeisOuMais(palavraManual)) {
+                tocarSomDevolver();
+                setStatus(`A palavra "${palavraManual}" tem 6+ letras e não consta no dicionário válido.`, true);
+                return;
+            }
+            const indicesConfirmados = [...manualPickedIndices];
+            limparSelecaoManual(false);
+            registrarPontuacaoEAvancar([{ texto: palavraManual, indices: indicesConfirmados, manual: true }]);
+        }
+
+        function registrarPontuacaoEAvancar(palavras) {
+            let pontosTotais = 0;
+            const detalhes = [];
+            let palavraDestaque = null;
+            let pontosDestaque = 0;
+            let indicesDestaque = [];
+
+            palavras.forEach(item => {
+                const p = item.texto;
+                const len = normalizarPalavra(p).length;
+                const isValidLarge = len >= 6 && palavraExisteSeisOuMais(p);
+                let pts = p.length;
+                if (isValidLarge) {
+                    pts += 5;
+                    detalhes.push(`${p} (${pts} pts - Bônus 6+ letras)`);
+                } else {
+                    detalhes.push(`${p} (${pts} pts${item.manual ? ' - confirmada por clique' : ''})`);
+                }
+                if (!palavraDestaque || p.length > palavraDestaque.length) {
+                    palavraDestaque = p;
+                    pontosDestaque = pts;
+                    indicesDestaque = item.indices;
+                }
+                pontosTotais += pts;
+            });
+
+            for (let i = 0; i < gridState.length; i++) {
+                if (gridState[i] && !gridState[i].locked) gridState[i].locked = true;
+            }
+
+            const jogadorAtual = players[currentPlayerIdx];
+            jogadorAtual.score += pontosTotais;
+            consecutivePasses = 0;
+
+            const li = document.createElement('li');
+            li.textContent = `${jogadorAtual.name}: ${detalhes.join(', ')}`;
+            historyListEl.prepend(li);
+
+            completarMaoJogador(currentPlayerIdx);
+            currentPlayerIdx = (currentPlayerIdx + 1) % players.length;
+            activeCardIndex = null;
+
+            atualizarInterface();
+
+            if (palavraDestaque.length >= 6) dispararAnimacaoPalavraGrande(palavraDestaque, pontosDestaque, indicesDestaque);
+            else dispararAnimacaoPalavraCurta(palavraDestaque, pontosDestaque, indicesDestaque);
+
+            if (verificarFimDeJogo()) return;
+            setStatus(`✔ ${jogadorAtual.name} marcou +${pontosTotais} ponto(s)! Agora é a vez de ${players[currentPlayerIdx].name}.`);
+        }
+
+        function confirmarPalavra() {
+            if (gameEnded) return;
+            unlockIOSAudio();
+            if (manualPickActive) { confirmarSelecaoManual(); return; }
+            const draftIndices = [];
+            for (let i = 0; i < gridState.length; i++) {
+                if (gridState[i] && !gridState[i].locked) draftIndices.push(i);
+            }
+            const avaliacaoNovas = extrairApenasNovasCartasEmLinha(draftIndices);
+            if (avaliacaoNovas.error) {
+                tocarSomDevolver();
+                setStatus(avaliacaoNovas.error, true);
+                return;
+            }
+            if (avaliacaoNovas.needsManualPick) {
+                ativarModoConfirmacaoManual(avaliacaoNovas.reason);
+                return;
+            }
+            registrarPontuacaoEAvancar(avaliacaoNovas.palavras);
+        }
+
+        function formatCoord(r, c) { return `L${r + 1}C${c + 1}`; }
+        function parseCoordKey(key) { const [r, c] = key.split(',').map(Number); return { r, c }; }
+
+        function gerarGradeArraste(rCount, cCount, randomize = true) {
+            dragRows = rCount;
+            dragCols = cCount;
+            dragGridData = [];
+            for (let r = 0; r < dragRows; r++) {
+                const linha = [];
+                for (let c = 0; c < dragCols; c++) {
+                    const ch = randomize ? SAMPLE_LETTERS[Math.floor(Math.random() * SAMPLE_LETTERS.length)] : 'A';
+                    linha.push(ch);
+                }
+                dragGridData.push(linha);
+            }
+            if (dragStartPos.r >= dragRows) dragStartPos.r = dragRows - 1;
+            if (dragStartPos.c >= dragCols) dragStartPos.c = dragCols - 1;
+            if (dragEndPos.r >= dragRows) dragEndPos.r = dragRows - 1;
+            if (dragEndPos.c >= dragCols) dragEndPos.c = dragCols - 1;
+
+            popularSeletoresArraste();
+            avaliarCaminhoArraste(true);
+        }
+
+        function popularSeletoresArraste() {
+            dragStartSelect.innerHTML = '';
+            dragEndSelect.innerHTML = '';
+            for (let r = 0; r < dragRows; r++) {
+                for (let c = 0; c < dragCols; c++) {
+                    const val = `${r},${c}`;
+                    const label = `${formatCoord(r, c)} (${dragGridData[r][c]})`;
+                    const o1 = document.createElement('option');
+                    o1.value = val;
+                    o1.textContent = label;
+                    dragStartSelect.appendChild(o1);
+                    const o2 = document.createElement('option');
+                    o2.value = val;
+                    o2.textContent = label;
+                    dragEndSelect.appendChild(o2);
+                }
+            }
+            dragStartSelect.value = `${dragStartPos.r},${dragStartPos.c}`;
+            dragEndSelect.value = `${dragEndPos.r},${dragEndPos.c}`;
+        }
+
+        function inferirDirecaoArraste(s, e) {
+            const drDiff = e.r - s.r;
+            const dcDiff = e.c - s.c;
+            if (drDiff === 0 && dcDiff === 0) return null;
+            if (drDiff === 0) return dcDiff > 0 ? 'H_DIR' : 'H_ESQ';
+            if (dcDiff === 0) return drDiff > 0 ? 'V_BAIXO' : 'V_CIMA';
+            if (Math.abs(drDiff) === Math.abs(dcDiff)) {
+                if (drDiff > 0 && dcDiff > 0) return 'D_DR';
+                if (drDiff > 0 && dcDiff < 0) return 'D_DL';
+                if (drDiff < 0 && dcDiff > 0) return 'D_UR';
+                if (drDiff < 0 && dcDiff < 0) return 'D_UL';
+            }
+            return null;
+        }
+
+        function projetarLinhaArraste(s, cur) {
+            const dr = cur.r - s.r;
+            const dc = cur.c - s.c;
+            if (dr === 0 && dc === 0) return { r: s.r, c: s.c };
+            const absDr = Math.abs(dr);
+            const absDc = Math.abs(dc);
+            const diagLen = Math.round((absDr + absDc) / 2);
+            const candidatos = [
+                { r: s.r, c: cur.c, err: absDr },
+                { r: cur.r, c: s.c, err: absDc },
+                { r: s.r + Math.sign(dr || 1) * diagLen, c: s.c + Math.sign(dc || 1) * diagLen, err: Math.abs(absDr - absDc) * 0.75 }
+            ];
+            candidatos.sort((a, b) => a.err - b.err);
+            const best = candidatos[0];
+            return {
+                r: Math.max(0, Math.min(dragRows - 1, best.r)),
+                c: Math.max(0, Math.min(dragCols - 1, best.c))
+            };
+        }
+
+        function calcularCaminhoArraste(s, e, selectedDirKey) {
+            let dirKey = selectedDirKey;
+            if (dirKey === 'AUTO') {
+                dirKey = inferirDirecaoArraste(s, e);
+                if (!dirKey) return { valid: false, error: 'A posição final não forma uma linha reta (horizontal, vertical ou diagonal) a partir do início.' };
+            }
+            const dir = DRAG_DIRECTIONS[dirKey];
+            if (!dir) return { valid: false, error: 'Direção inválida.' };
+
+            const drDiff = e.r - s.r;
+            const dcDiff = e.c - s.c;
+            if (selectedDirKey !== 'AUTO') {
+                if (dir.dr === 0) {
+                    if (drDiff !== 0 || Math.sign(dcDiff) !== Math.sign(dir.dc)) return { valid: false, error: `Início e fim não correspondem à direção ${dir.label}.` };
+                } else if (dir.dc === 0) {
+                    if (dcDiff !== 0 || Math.sign(drDiff) !== Math.sign(dir.dr)) return { valid: false, error: `Início e fim não correspondem à direção ${dir.label}.` };
+                } else {
+                    if (Math.abs(drDiff) !== Math.abs(dcDiff) || Math.sign(drDiff) !== Math.sign(dir.dr) || Math.sign(dcDiff) !== Math.sign(dir.dc)) {
+                        return { valid: false, error: `Início e fim não formam uma diagonal compatível com ${dir.label}.` };
+                    }
+                }
+            }
+
+            const steps = Math.max(Math.abs(drDiff), Math.abs(dcDiff));
+            const path = [];
+            for (let i = 0; i <= steps; i++) {
+                const nr = s.r + dir.dr * i;
+                const nc = s.c + dir.dc * i;
+                if (nr < 0 || nr >= dragRows || nc < 0 || nc >= dragCols) return { valid: false, error: 'O trajeto ultrapassa os limites do quadro.' };
+                path.push({ r: nr, c: nc, letter: dragGridData[nr][nc] });
+            }
+            const word = path.map(p => p.letter).join('');
+            return { valid: true, dirKey, dirLabel: dir.label, path, word };
+        }
+
+        function avaliarCaminhoArraste(autoFillWord = false) {
+            const res = calcularCaminhoArraste(dragStartPos, dragEndPos, dragDirSelect.value);
+            if (!res.valid) {
+                dragExtractedPreview.textContent = '—';
+                dragPathSummary.textContent = res.error;
+                renderizarGradeArraste([]);
+                return null;
+            }
+            dragExtractedPreview.textContent = res.word;
+            const coordsStr = res.path.map(p => formatCoord(p.r, p.c)).join(' → ');
+            dragPathSummary.textContent = `Direção: ${res.dirLabel} | ${formatCoord(dragStartPos.r, dragStartPos.c)} → ${formatCoord(dragEndPos.r, dragEndPos.c)} | Caminho: ${coordsStr}`;
+            if (autoFillWord) dragWordInput.value = res.word;
+            renderizarGradeArraste(res.path);
+            return res;
+        }
+
+        function obterCelulaDoPonto(clientX, clientY) {
+            const el = document.elementFromPoint(clientX, clientY);
+            if (!el) return null;
+            const cellEl = el.closest('.drag-cell');
+            if (!cellEl) return null;
+            const r = Number(cellEl.dataset.r);
+            const c = Number(cellEl.dataset.c);
+            if (Number.isNaN(r) || Number.isNaN(c)) return null;
+            return { r, c };
+        }
+
+        function atualizarArraste(clientX, clientY) {
+            if (!isDragging || !dragOriginPos) return;
+            const raw = obterCelulaDoPonto(clientX, clientY);
+            if (!raw) return;
+            if (raw.r !== dragOriginPos.r || raw.c !== dragOriginPos.c) dragMoved = true;
+            const snapped = dragDirSelect.value === 'AUTO' ? projetarLinhaArraste(dragOriginPos, raw) : raw;
+            dragStartPos = { ...dragOriginPos };
+            dragEndPos = { ...snapped };
+            dragStartSelect.value = `${dragStartPos.r},${dragStartPos.c}`;
+            dragEndSelect.value = `${dragEndPos.r},${dragEndPos.c}`;
+            const inf = inferirDirecaoArraste(dragStartPos, dragEndPos);
+            if (dragDirSelect.value === 'AUTO' && inf) {
+                dragSelectionHint.textContent = `Arrastando: ${DRAG_DIRECTIONS[inf].label} (${formatCoord(dragStartPos.r, dragStartPos.c)} → ${formatCoord(dragEndPos.r, dragEndPos.c)})`;
+            }
+            avaliarCaminhoArraste(true);
+        }
+
+        function finalizarArraste(clientX, clientY) {
+            if (!isDragging) return;
+            if (typeof clientX === 'number' && typeof clientY === 'number') atualizarArraste(clientX, clientY);
+            const foiArraste = dragMoved;
+            const origem = dragOriginPos ? { ...dragOriginPos } : null;
+            isDragging = false;
+            activePointerId = null;
+            dragOriginPos = null;
+            dragMoved = false;
+
+            if (foiArraste) {
+                dragClickStep = 0;
+                dragSelectionHint.textContent = 'Arraste (mouse/touch) do Início ao Fim ou clique em 2 células';
+                avaliarCaminhoArraste(true);
+            } else if (origem) {
+                if (dragClickStep === 0) {
+                    dragStartPos = { ...origem };
+                    dragStartSelect.value = `${origem.r},${origem.c}`;
+                    dragClickStep = 1;
+                    dragSelectionHint.textContent = `Início em ${formatCoord(origem.r, origem.c)} — arraste ou clique na posição FIM`;
+                } else {
+                    dragEndPos = { ...origem };
+                    dragEndSelect.value = `${origem.r},${origem.c}`;
+                    dragClickStep = 0;
+                    dragSelectionHint.textContent = 'Arraste (mouse/touch) do Início ao Fim ou clique em 2 células';
+                }
+                avaliarCaminhoArraste(true);
+            }
+        }
+
+        function renderizarGradeArraste(activePath = []) {
+            if (!dragBoardEl) dragBoardEl = document.getElementById('dragBoard');
+            if (!dragBoardEl) return;
+            if (!dragGridData || dragGridData.length === 0) return;
+            if (dragCols <= 0 || dragRows <= 0) return;
+
+            dragBoardEl.style.display = 'grid';
+            dragBoardEl.style.gridTemplateColumns = `repeat(${dragCols}, 46px)`;
+            dragBoardEl.style.gridTemplateRows = `repeat(${dragRows}, 46px)`;
+            dragBoardEl.innerHTML = '';
+            const pathSet = new Set(activePath.map(p => `${p.r},${p.c}`));
+
+            for (let r = 0; r < dragRows; r++) {
+                for (let c = 0; c < dragCols; c++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'drag-cell';
+                    cell.dataset.r = r;
+                    cell.dataset.c = c;
+                    const key = `${r},${c}`;
+                    if (pathSet.has(key)) cell.classList.add('in-path');
+                    const isStart = dragStartPos.r === r && dragStartPos.c === c;
+                    const isEnd = dragEndPos.r === r && dragEndPos.c === c;
+                    if (isStart) cell.classList.add('start-cell');
+                    if (isEnd) cell.classList.add('end-cell');
+
+                    const coordSpan = document.createElement('span');
+                    coordSpan.className = 'coord';
+                    coordSpan.textContent = formatCoord(r, c);
+                    cell.appendChild(coordSpan);
+
+                    const letterSpan = document.createElement('span');
+                    letterSpan.textContent = dragGridData[r][c];
+                    cell.appendChild(letterSpan);
+
+                    if (isStart || isEnd) {
+                        const badge = document.createElement('span');
+                        badge.className = `badge ${isStart ? 'badge-start' : 'badge-end'}`;
+                        badge.textContent = isStart ? 'INÍCIO' : 'FIM';
+                        cell.appendChild(badge);
+                    }
+
+                    cell.addEventListener('pointerdown', (e) => {
+                        if (gameEnded) return;
+                        if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+                        e.preventDefault();
+                        unlockIOSAudio();
+                        tocarSomSelecao();
+                        isDragging = true;
+                        activePointerId = e.pointerId;
+                        dragOriginPos = { r, c };
+                        dragMoved = false;
+                        try { dragBoardEl.setPointerCapture(e.pointerId); } catch (_) {}
+                        dragStartPos = { r, c };
+                        dragEndPos = { r, c };
+                        dragStartSelect.value = `${r},${c}`;
+                        dragEndSelect.value = `${r},${c}`;
+                        dragSelectionHint.textContent = `Início em ${formatCoord(r, c)} — arraste com mouse ou touch até o FIM`;
+                        avaliarCaminhoArraste(true);
+                    });
+
+                    dragBoardEl.appendChild(cell);
+                }
+            }
+        }
+
+        function configurarFallbackTouchArraste() {
+            if (!dragBoardEl) return;
+            if ('ontouchstart' in window && !window.PointerEvent) {
+                dragBoardEl.addEventListener('touchstart', (e) => {
+                    if (gameEnded || gameMode !== 'drag') return;
+                    const t = e.touches[0];
+                    if (!t) return;
+                    const raw = obterCelulaDoPonto(t.clientX, t.clientY);
+                    if (!raw) return;
+                    e.preventDefault();
+                    unlockIOSAudio();
+                    tocarSomSelecao();
+                    isDragging = true;
+                    activePointerId = 'touch';
+                    dragOriginPos = { ...raw };
+                    dragMoved = false;
+                    dragStartPos = { ...raw };
+                    dragEndPos = { ...raw };
+                    dragStartSelect.value = `${raw.r},${raw.c}`;
+                    dragEndSelect.value = `${raw.r},${raw.c}`;
+                    dragSelectionHint.textContent = `Início em ${formatCoord(raw.r, raw.c)} — arraste com mouse ou touch até o FIM`;
+                    avaliarCaminhoArraste(true);
+                }, { passive: false });
+
+                dragBoardEl.addEventListener('touchmove', (e) => {
+                    if (!isDragging || activePointerId !== 'touch') return;
+                    const t = e.touches[0];
+                    if (!t) return;
+                    e.preventDefault();
+                    atualizarArraste(t.clientX, t.clientY);
+                }, { passive: false });
+
+                dragBoardEl.addEventListener('touchend', (e) => {
+                    if (!isDragging || activePointerId !== 'touch') return;
+                    e.preventDefault();
+                    finalizarArraste();
+                }, { passive: false });
+
+                dragBoardEl.addEventListener('touchcancel', () => {
+                    if (!isDragging || activePointerId !== 'touch') return;
+                    finalizarArraste();
+                });
+            }
+        }
+
+        function confirmarPalavraArraste() {
+            if (gameEnded || players.length === 0) return;
+            unlockIOSAudio();
+            const res = avaliarCaminhoArraste(false);
+            if (!res || !res.valid) {
+                tocarSomDevolver();
+                setStatus(res ? res.error : 'Selecione um caminho válido no quadro.', true);
+                return;
+            }
+            const finalWord = (dragWordInput.value || '').trim().toUpperCase();
+            if (finalWord.length < 2) {
+                tocarSomDevolver();
+                setStatus('A palavra precisa ter pelo menos 2 letras para ser registrada!', true);
+                return;
+            }
+            const limpa = normalizarPalavra(finalWord);
+            if (limpa.length >= 6 && !palavraExisteSeisOuMais(finalWord)) {
+                tocarSomDevolver();
+                setStatus(`A palavra "${finalWord}" tem 6+ letras mas não consta no dicionário válido.`, true);
+                return;
+            }
+
+            let pts = finalWord.length;
+            const isValidLarge = limpa.length >= 6 && palavraExisteSeisOuMais(finalWord);
+            if (isValidLarge) pts += 5;
+
+            const jogadorAtual = players[currentPlayerIdx];
+            jogadorAtual.score += pts;
+            consecutivePasses = 0;
+
+            const li = document.createElement('li');
+            li.textContent = `${jogadorAtual.name}: ${finalWord} (${pts} pts — ${res.dirLabel}, ${formatCoord(dragStartPos.r, dragStartPos.c)} → ${formatCoord(dragEndPos.r, dragEndPos.c)})${isValidLarge ? ' [Bônus 6+]' : ''}`;
+            historyListEl.prepend(li);
+
+            const indicesDom = res.path.map(p => p.r * dragCols + p.c);
+            currentPlayerIdx = (currentPlayerIdx + 1) % players.length;
+            atualizarPlacarEStatus();
+
+            const celulasDOM = dragBoardEl.querySelectorAll('.drag-cell');
+            if (finalWord.length >= 6) {
+                tocarFanfarraPalavraGrande();
+                const item = LARGE_WORD_PRAISES[largeAnimIndex % LARGE_WORD_PRAISES.length];
+                largeAnimIndex++;
+                const banner = document.getElementById('feedback-banner');
+                banner.className = 'feedback-banner mode-large';
+                document.getElementById('feedback-emoji').textContent = item.emoji;
+                document.getElementById('feedback-title').textContent = item.label;
+                document.getElementById('feedback-subtext').textContent = `${finalWord} (+${pts} pontos com bônus!)`;
+                banner.classList.add('show');
+                indicesDom.forEach(idx => { if (celulasDOM[idx]) celulasDOM[idx].classList.add('celebrate-cell-large'); });
+                const cores = ['#ff5252', '#ffeb3b', '#4caf50', '#2196f3', '#ff9800', '#e040fb'];
+                for (let i = 0; i < 40; i++) {
+                    const conf = document.createElement('div');
+                    conf.className = 'confetti-piece';
+                    conf.style.left = Math.random() * 100 + 'vw';
+                    conf.style.backgroundColor = cores[Math.floor(Math.random() * cores.length)];
+                    conf.style.animationDuration = (1.6 + Math.random() * 1.4) + 's';
+                    document.body.appendChild(conf);
+                    setTimeout(() => conf.remove(), 3200);
+                }
+                setTimeout(() => banner.classList.remove('show'), 2500);
+            } else {
+                tocarSomPalavraCurta();
+                const item = SMALL_WORD_EMOTICONS[smallAnimIndex % SMALL_WORD_EMOTICONS.length];
+                smallAnimIndex++;
+                const banner = document.getElementById('feedback-banner');
+                banner.className = 'feedback-banner mode-small';
+                document.getElementById('feedback-emoji').textContent = item.emoji;
+                document.getElementById('feedback-title').textContent = item.label;
+                document.getElementById('feedback-subtext').textContent = `${finalWord} (+${pts} pontos)`;
+                banner.classList.add('show');
+                indicesDom.forEach(idx => { if (celulasDOM[idx]) celulasDOM[idx].classList.add('celebrate-cell-small'); });
+                setTimeout(() => banner.classList.remove('show'), 1800);
+            }
+            setStatus(`✔ ${jogadorAtual.name} registrou "${finalWord}" (+${pts} pts)! Vez de ${players[currentPlayerIdx].name}.`);
+        }
+
+        function dispararAnimacaoPalavraCurta(palavra, pontos, indicesCeleb) {
+            tocarSomPalavraCurta();
+            const item = SMALL_WORD_EMOTICONS[smallAnimIndex % SMALL_WORD_EMOTICONS.length];
+            smallAnimIndex++;
+            const banner = document.getElementById('feedback-banner');
+            banner.className = 'feedback-banner mode-small';
+            document.getElementById('feedback-emoji').textContent = item.emoji;
+            document.getElementById('feedback-title').textContent = item.label;
+            document.getElementById('feedback-subtext').textContent = `${palavra} (+${pontos} pontos)`;
+            banner.classList.add('show');
+
+            if (boardEl) {
+                const celulasDOM = boardEl.querySelectorAll('.cell');
+                indicesCeleb.forEach(idx => {
+                    if (celulasDOM[idx]) celulasDOM[idx].classList.add('celebrate-cell-small');
+                });
+            }
+
+            for (let i = 0; i < 8; i++) {
+                const em = document.createElement('div');
+                em.className = 'floating-emoji';
+                em.textContent = item.emoji;
+                em.style.left = (20 + Math.random() * 60) + 'vw';
+                em.style.top = (45 + Math.random() * 20) + 'vh';
+                em.style.animationDelay = (i * 0.08) + 's';
+                document.body.appendChild(em);
+                setTimeout(() => em.remove(), 1800);
+            }
+            setTimeout(() => banner.classList.remove('show'), 1900);
+        }
+
+        function dispararAnimacaoPalavraGrande(palavra, pontos, indicesCeleb) {
+            tocarFanfarraPalavraGrande();
+            const item = LARGE_WORD_PRAISES[largeAnimIndex % LARGE_WORD_PRAISES.length];
+            largeAnimIndex++;
+            const banner = document.getElementById('feedback-banner');
+            banner.className = 'feedback-banner mode-large';
+            document.getElementById('feedback-emoji').textContent = item.emoji;
+            document.getElementById('feedback-title').textContent = item.label;
+            document.getElementById('feedback-subtext').textContent = `${palavra} (+${pontos} pontos com bônus!)`;
+            banner.classList.add('show');
+
+            if (boardEl) {
+                const celulasDOM = boardEl.querySelectorAll('.cell');
+                indicesCeleb.forEach(idx => {
+                    if (celulasDOM[idx]) celulasDOM[idx].classList.add('celebrate-cell-large');
+                });
+            }
+
+            const cores = ['#ff5252', '#ffeb3b', '#4caf50', '#2196f3', '#ff9800', '#e040fb'];
+            for (let i = 0; i < 50; i++) {
+                const conf = document.createElement('div');
+                conf.className = 'confetti-piece';
+                conf.style.left = Math.random() * 100 + 'vw';
+                conf.style.backgroundColor = cores[Math.floor(Math.random() * cores.length)];
+                conf.style.animationDuration = (1.6 + Math.random() * 1.4) + 's';
+                conf.style.animationDelay = (Math.random() * 0.25) + 's';
+                document.body.appendChild(conf);
+                setTimeout(() => conf.remove(), 3200);
+            }
+            setTimeout(() => banner.classList.remove('show'), 2600);
+        }
+
+        function normalizarPalavra(str) {
+            return str.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z]/g, '').toUpperCase();
+        }
+        function palavraExisteSeisOuMais(palavra) {
+            const limpa = normalizarPalavra(palavra);
+            if (limpa.length < 6) return true;
+            return DICIONARIO_6_MAIS.has(limpa);
+        }
+
+        function passarVez() {
+            if (gameEnded || players.length === 0) return;
+            unlockIOSAudio();
+            if (gameMode === 'cards') devolverCartasRodada();
+            if (gameMode === 'hangman') {
+                tocarSomDevolver();
+                const anterior = players[currentPlayerIdx].name;
+                currentPlayerIdx = (currentPlayerIdx + 1) % players.length;
+                atualizarPlacarEStatus();
+                setStatus(`${anterior} passou a vez. Agora é a vez de ${players[currentPlayerIdx].name}.`);
+                return;
+            }
+            tocarSomDevolver();
+            const anterior = players[currentPlayerIdx].name;
+            consecutivePasses++;
+            if (gameMode === 'cards' && verificarFimDeJogo()) return;
+            currentPlayerIdx = (currentPlayerIdx + 1) % players.length;
+            activeCardIndex = null;
+            setStatus(`${anterior} passou a vez. Agora é a vez de ${players[currentPlayerIdx].name}.`);
+            if (gameMode === 'cards') atualizarInterface();
+            else atualizarPlacarEStatus();
+        }
+
+        function encerrarManualmente() {
+            if (gameEnded || players.length === 0) return;
+            unlockIOSAudio();
+            if (gameMode === 'cards') devolverCartasRodada();
+            finalizarPartida('Partida encerrada pelos jogadores.');
+        }
+
+        function verificarFimDeJogo() {
+            const espacosLivres = gridState.filter(c => c === null).length;
+            if (espacosLivres === 0) { finalizarPartida('O tabuleiro foi completamente preenchido!'); return true; }
+            const totalCartasMaos = players.reduce((acc, p) => acc + p.hand.length, 0);
+            if (deck.length === 0 && totalCartasMaos === 0) { finalizarPartida('Todas as cartas do baralho e das mãos foram utilizadas!'); return true; }
+            if (!existeJogadaPossivel()) { finalizarPartida('Não há mais espaço ou combinação possível para formar novas palavras no tabuleiro.'); return true; }
+            if (consecutivePasses >= players.length) { finalizarPartida('Todos os jogadores passaram a vez por não haver mais palavras possíveis de formar.'); return true; }
+            return false;
+        }
+
+        function existeJogadaPossivel() {
+            const jogadoresComCartas = players.filter(p => p.hand.length > 0);
+            if (jogadoresComCartas.length === 0) return false;
+            const maxCartasEmMao = Math.max(...jogadoresComCartas.map(p => p.hand.length));
+            for (let r = 0; r < GRID_SIZE; r++) {
+                for (let c = 0; c < GRID_SIZE; c++) {
+                    const idx = r * GRID_SIZE + c;
+                    if (gridState[idx] !== null) continue;
+                    const vizinhos = [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]];
+                    for (const [vr, vc] of vizinhos) {
+                        if (vr >= 0 && vr < GRID_SIZE && vc >= 0 && vc < GRID_SIZE) {
+                            const vCell = gridState[vr * GRID_SIZE + vc];
+                            if (vCell !== null) return true;
+                            if (vCell === null && maxCartasEmMao >= 2) return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
+        function finalizarPartida(motivo) {
+            gameEnded = true;
+            limparSelecaoManual(false);
+            tocarFanfarraPalavraGrande();
+
+            const ordenados = [...players].sort((a, b) => b.score - a.score);
+            const maiorPontuacao = ordenados[0].score;
+            const vencedores = ordenados.filter(p => p.score === maiorPontuacao);
+
+            const titleEl = document.getElementById('winner-title');
+            if (maiorPontuacao === 0) titleEl.textContent = '🏁 Fim de Jogo!';
+            else if (vencedores.length === 1) titleEl.textContent = `🏆 Ganhador(a): ${vencedores[0].name}!`;
+            else titleEl.textContent = `🏆 Empate entre: ${vencedores.map(v => v.name).join(' e ')}!`;
+
+            document.getElementById('end-reason').textContent = motivo;
+
+            const rankingEl = document.getElementById('ranking-list');
+            rankingEl.innerHTML = '';
+            ordenados.forEach((p, idx) => {
+                const li = document.createElement('li');
+                const isWinner = p.score === maiorPontuacao && maiorPontuacao > 0;
+                if (isWinner) li.classList.add('winner-row');
+                const medalha = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : '4º';
+                li.innerHTML = `<span>${medalha} ${p.name}</span><span>${p.score} pts</span>`;
+                rankingEl.appendChild(li);
+            });
+
+            document.getElementById('gameover-modal').classList.remove('hidden');
+            setStatus(`Partida finalizada! ${titleEl.textContent}`);
+        }
+
+        function iniciarAplicacao() {
+            boardEl = document.getElementById('board');
+            handEl = document.getElementById('hand');
+            scoreboardEl = document.getElementById('scoreboard');
+            deckInfoEl = document.getElementById('deck-info');
+            statusMsgEl = document.getElementById('status-msg');
+            historyListEl = document.getElementById('history-list');
+            manualPickBannerEl = document.getElementById('manual-pick-banner');
+            manualPickedWordEl = document.getElementById('manual-picked-word');
+
+            dragBoardEl = document.getElementById('dragBoard');
+            dragStartSelect = document.getElementById('dragStartSelect');
+            dragEndSelect = document.getElementById('dragEndSelect');
+            dragDirSelect = document.getElementById('dragDirSelect');
+            dragWordInput = document.getElementById('dragWordInput');
+            dragExtractedPreview = document.getElementById('dragExtractedPreview');
+            dragPathSummary = document.getElementById('dragPathSummary');
+            dragSelectionHint = document.getElementById('dragSelectionHint');
+
+            hangmanWordEl = document.getElementById('hangman-word');
+            hangmanKeyboardEl = document.getElementById('hangman-keyboard');
+            hangmanHitsEl = document.getElementById('hangman-hits');
+            hangmanErrorsEl = document.getElementById('hangman-errors');
+
+            dragBoardEl.addEventListener('pointermove', (e) => {
+                if (!isDragging || e.pointerId !== activePointerId) return;
+                e.preventDefault();
+                atualizarArraste(e.clientX, e.clientY);
+            });
+            dragBoardEl.addEventListener('pointerup', (e) => {
+                if (!isDragging || e.pointerId !== activePointerId) return;
+                e.preventDefault();
+                try { dragBoardEl.releasePointerCapture(e.pointerId); } catch (_) {}
+                finalizarArraste(e.clientX, e.clientY);
+            });
+            dragBoardEl.addEventListener('pointercancel', (e) => {
+                if (!isDragging || e.pointerId !== activePointerId) return;
+                finalizarArraste(e.clientX, e.clientY);
+            });
+
+            configurarFallbackTouchArraste();
+
+            document.getElementById('dragResizeBtn').addEventListener('click', () => {
+                unlockIOSAudio();
+                tocarSomSelecao();
+                const rVal = Math.max(3, Math.min(12, parseInt(document.getElementById('dragRowsInput').value, 10) || 7));
+                const cVal = Math.max(3, Math.min(12, parseInt(document.getElementById('dragColsInput').value, 10) || 7));
+                document.getElementById('dragRowsInput').value = rVal;
+                document.getElementById('dragColsInput').value = cVal;
+                gerarGradeArraste(rVal, cVal, true);
+            });
+            document.getElementById('dragShuffleBtn').addEventListener('click', () => {
+                unlockIOSAudio();
+                tocarSomSelecao();
+                gerarGradeArraste(dragRows, dragCols, true);
+            });
+            document.getElementById('dragClearBtn').addEventListener('click', () => {
+                unlockIOSAudio();
+                tocarSomDevolver();
+                dragClickStep = 0; isDragging = false; activePointerId = null; dragOriginPos = null; dragMoved = false;
+                dragStartPos = { r: 0, c: 0 }; dragEndPos = { r: 0, c: 0 };
+                dragStartSelect.value = '0,0'; dragEndSelect.value = '0,0';
+                dragWordInput.value = '';
+                dragExtractedPreview.textContent = '—';
+                dragPathSummary.textContent = 'Seleção limpa. Arraste ou escolha início e fim.';
+                dragSelectionHint.textContent = 'Arraste (mouse/touch) do Início ao Fim ou clique em 2 células';
+                renderizarGradeArraste([]);
+            });
+            dragStartSelect.addEventListener('change', () => { dragStartPos = parseCoordKey(dragStartSelect.value); avaliarCaminhoArraste(true); });
+            dragEndSelect.addEventListener('change', () => { dragEndPos = parseCoordKey(dragEndSelect.value); avaliarCaminhoArraste(true); });
+            dragDirSelect.addEventListener('change', () => { avaliarCaminhoArraste(true); });
+            document.getElementById('dragSyncBtn').addEventListener('click', () => {
+                const res = avaliarCaminhoArraste(true);
+                if (res && res.valid) { tocarSomSelecao(); setStatus(`Palavra "${res.word}" sincronizada a partir do caminho no quadro.`); }
+            });
+            document.getElementById('dragConfirmBtn').addEventListener('click', confirmarPalavraArraste);
+
+            const hmNewBtn = document.getElementById('hangmanNewWordBtn');
+            if (hmNewBtn) {
+                hmNewBtn.addEventListener('click', () => {
+                    if (gameEnded || gameMode !== 'hangman') return;
+                    unlockIOSAudio();
+                    tocarSomSelecao();
+                    iniciarRodadaForca();
+                });
+            }
+
+            const installBtn = document.getElementById('install-btn');
+            if (installBtn) installBtn.addEventListener('click', instalarApp);
+
+            document.addEventListener('touchstart', unlockIOSAudio, { once: true, passive: true });
+            document.addEventListener('click', unlockIOSAudio, { once: true });
+
+            selecionarQtdJogadores(2);
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', iniciarAplicacao);
+        } else {
+            iniciarAplicacao();
+        }
+    </script>
+</body>
+</html>
