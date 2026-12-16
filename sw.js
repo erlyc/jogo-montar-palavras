@@ -1,5 +1,5 @@
 // sw.js — Service Worker do Jogo de Montar Palavras
-const CACHE_NAME = 'montar-palavras-v1';
+const CACHE_NAME = 'montar-palavras-v3';
 const ASSETS = [
   './',
   './index.html',
